@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import { supabase } from "./supabase";
 
 Notifications.setNotificationHandler({
@@ -50,24 +50,29 @@ const getToken = async () => {
 
 /** Asks permission and saves this phone's token. Returns "denied" if permission was refused. */
 export async function registerForPush(): Promise<"ok" | "denied" | "unsupported"> {
-  if (!Device.isDevice) return "unsupported";
-
-  await setupChannel(); // must exist before the token is requested
-
-  let { status } = await Notifications.getPermissionsAsync();
-  if (status !== "granted") ({ status } = await Notifications.requestPermissionsAsync());
-  if (status !== "granted") return "denied";
-
+  let step = "start";
   try {
+    if (!Device.isDevice) { Alert.alert("push", "not a real device"); return "unsupported"; }
+
+    step = "channels";
+    await setupChannel();
+
+    step = "permission";
+    let { status } = await Notifications.getPermissionsAsync();
+    if (status !== "granted") ({ status } = await Notifications.requestPermissionsAsync());
+    if (status !== "granted") { Alert.alert("push", "permission " + status); return "denied"; }
+
+    step = "token";
     const token = await getToken();
-     const { error } = await supabase.rpc("save_push_token", { p_token: token });
-    if (error) {
-      console.log("save_push_token error:", error.message);
-      return "unsupported";
-    }
+
+    step = "save";
+    const { error } = await supabase.rpc("save_push_token", { p_token: token });
+    if (error) { Alert.alert("push", "save error: " + error.message); return "unsupported"; }
+
+    Alert.alert("push", "saved " + token.slice(0, 25));
     return "ok";
   } catch (e) {
-    console.log("push register error:", e);
+    Alert.alert("push", "failed at " + step + ": " + String(e));
     return "unsupported";
   }
 }

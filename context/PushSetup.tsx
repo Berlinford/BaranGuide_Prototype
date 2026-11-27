@@ -6,19 +6,25 @@ import { useAuth } from "../context/AuthContext";
 import { registerForPush } from "../lib/push";
 
 export default function PushSetup() {
+  Alert.alert("build check", "PushSetup mounted v2"); 
   const router = useRouter();
   const { role, userId, loading } = useAuth();
   const last = Notifications.useLastNotificationResponse();
   const handled = useRef<string | null>(null);
 
+   Alert.alert("push", "loading=" + loading + " role=" + role + " user=" + userId);
+
   // officials register this phone for SOS alerts
+    // every logged-in user registers this phone
   useEffect(() => {
-    if (loading || role !== "official" || !userId) return;
+    if (loading || !role || !userId) return;
     registerForPush().then((r) => {
       if (r === "denied") {
         Alert.alert(
           "Turn on notifications",
-          "Without notifications, you won't be alerted when a resident sends an SOS.",
+          role === "official"
+            ? "Without notifications, you won't be alerted when a resident sends an SOS."
+            : "Without notifications, you won't be told when your requests or reports are updated.",
           [
             { text: "Later", style: "cancel" },
             { text: "Open settings", onPress: () => Linking.openSettings() },
