@@ -1,70 +1,150 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, Text, View } from "react-native";
+import {
+  ActionButton,
+  Card,
+  Chip,
+  EmptyState,
+  FilterTabs,
+  INK,
+  MUTED,
+  Page,
+  StatusChip,
+} from "../../components/ui";
+import { useCached } from "../../lib/offline";
 import { supabase } from "../../lib/supabase";
 
-const ORANGE = ["#FFD966", "#FF9A4D"] as const;
-const INK = "#3B2300";
-const MUTED = "#6B4A1E";
-
-type Pending = {
-  id: string; full_name: string | null; contact: string | null; email: string | null;
-  birthdate: string | null; address: string | null; purok: string | null;
+type Account = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  contact: string | null;
+  requested_role: "resident" | "official";
+  position: string | null;
+  id_number: string | null;
+  birthdate: string | null;
+  sex: string | null;
+  civil_status: string | null;
+  address: string | null;
+  purok: string | null;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
 };
 
-export default function Approvals() {
-  const router = useRouter();
-  const { t } = useTranslation();
-  const [items, setItems] = useState<Pending[]>([]);
-  const [photos, setPhotos] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
+const TABS = ["Pending", "Approved", "Rejected"] as const;
+type Tab = (typeof TABS)[number];
 
-  const load = useCallback(async () => {
-    setLoading(true);
+const LABEL: Record<Account["status"], string> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+};
+
+function IdPhoto({ userId }: { userId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [state, setState] = useState<"loading" | "ok" | "none">("loading");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data, error } = await supabase.storage.from("ids").createSignedUrl(`${userId}/id.jpg`, 300);
+      if (!active) return;
+      if (error || !data?.signedUrl) setState("none");
+      else {
+        setUrl(data.signedUrl);
+        setState("ok");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  if (state === "loading") return <ActivityIndicator color={INK} />;
+  if (state === "none")
+    return <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>No ID photo uploaded.</Text>;
+  return (
+    <Image
+      source={{ uri: url! }}
+      style={{ width: "100%", aspectRatio: 1.6, borderRadius: 16, backgroundColor: "#FFE0B0" }}
+      resizeMode="contain"
+    />
+  );
+}
+
+function Line({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Ionicons name={icon} size={14} color={MUTED} />
+      <Text style={{ flex: 1, color: INK, fontSize: 12, fontFamily: "REM_REGULAR" }}>{text}</Text>
+    </View>
+  );
+}
+
+export default function Approvals() {
+  const [tab, setTab] = useState<Tab>("Pending");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const { data, loading, offline, refresh } = useCached<Account[]>("approvals", async () => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,full_name,contact,email,birthdate,address,purok")
-      .eq("status", "pending")
-      .eq("requested_role", "resident")
-      .order("created_at", { ascending: true });
-    if (error) {
-      Alert.alert(t("approvals.loadFail"), error.message);
-      setLoading(false);
-      return;
-    }
-    setItems(data ?? []);
-    setLoading(false);
+      .select(
+        "id, full_name, email, contact, requested_role, position, id_number, birthdate, sex, civil_status, address, purok, status, created_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []) as Account[];
+  });
 
-    // signed links so officials can view each ID (valid for 10 minutes)
-    const urls: Record<string, string> = {};
-    for (const p of data ?? []) {
-      const { data: s } = await supabase.storage.from("ids").createSignedUrl(`${p.id}/id.jpg`, 600);
-      if (s?.signedUrl) urls[p.id] = s.signedUrl;
-    }
-    setPhotos(urls);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
-  useEffect(() => { load(); }, [load]);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
 
-  const review = (p: Pending, decision: "approved" | "rejected") => {
+  const all = data ?? [];
+  const count = (s: Account["status"]) => all.filter((a) => a.status === s).length;
+  const counts: Record<Tab, number> = {
+    Pending: count("pending"),
+    Approved: count("approved"),
+    Rejected: count("rejected"),
+  };
+  const shown = all.filter((a) => LABEL[a.status] === tab);
+
+  const review = (a: Account, approve: boolean) => {
+    const name = a.full_name ?? a.email ?? "this user";
     Alert.alert(
-      decision === "approved" ? t("approvals.approveQ") : t("approvals.rejectQ"),
-      p.full_name ?? "",
+      approve ? "Approve account?" : "Reject account?",
+      approve
+        ? `${name} will be able to log in as a ${a.requested_role}.`
+        : `${name} will not be able to log in.`,
       [
-        { text: t("common.cancel"), style: "cancel" },
+        { text: "Cancel", style: "cancel" },
         {
-          text: decision === "approved" ? t("approvals.approve") : t("approvals.reject"),
-          style: decision === "approved" ? "default" : "destructive",
+          text: approve ? "Approve" : "Reject",
+          style: approve ? "default" : "destructive",
           onPress: async () => {
-            setBusy(p.id);
-            const { error } = await supabase.rpc("review_resident", { target: p.id, decision });
-            setBusy(null);
-            if (error) return Alert.alert(t("approvals.failed"), error.message);
-            setItems((list) => list.filter((x) => x.id !== p.id));
+            if (busyId) return;
+            setBusyId(a.id);
+            const { error } = await supabase.rpc("review_account", { p_id: a.id, p_approve: approve });
+            setBusyId(null);
+            if (error) {
+              Alert.alert("Couldn't update", error.code ? error.message : "You need internet to do this.");
+              return;
+            }
+            setOpenId(null);
+            refresh();
           },
         },
       ]
@@ -72,49 +152,113 @@ export default function Approvals() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: "#FFF1C7" }} contentContainerStyle={{ paddingBottom: 130 }}>
-      <LinearGradient colors={ORANGE} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ paddingTop: 48, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Pressable onPress={() => router.navigate("/official-home" as any)} hitSlop={12} style={{ marginRight: 12 }}>
-            <Ionicons name="chevron-back" size={28} color={INK} />
-          </Pressable>
-          <Text style={{ color: INK, fontSize: 20, fontFamily: "REM_BOLD" }}>{t("approvals.title")}</Text>
-        </View>
-      </LinearGradient>
+    <Page title="Account Approvals" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+      <FilterTabs options={TABS} value={tab} onChange={setTab} counts={counts} />
 
-      <View style={{ padding: 20, gap: 14 }}>
-        {loading ? (
-          <ActivityIndicator color={INK} />
-        ) : items.length === 0 ? (
-          <Text style={{ color: MUTED, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("approvals.none")}</Text>
-        ) : (
-          items.map((p) => (
-            <View key={p.id} style={{ backgroundColor: "#fff", borderRadius: 24, padding: 14, gap: 6 }}>
-              <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD" }}>{p.full_name}</Text>
-              <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
-                {p.contact} · {p.email}
-              </Text>
-              <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
-                {p.birthdate} · {p.address}, {p.purok}
-              </Text>
-              {photos[p.id] ? (
-                <Image source={{ uri: photos[p.id] }} style={{ width: "100%", height: 180, borderRadius: 16, marginTop: 6 }} resizeMode="contain" />
-              ) : null}
-              <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
-                <Pressable disabled={busy === p.id} onPress={() => review(p, "rejected")}
-                  style={{ flex: 1, backgroundColor: "#FDE2E0", borderRadius: 24, paddingVertical: 12, alignItems: "center" }}>
-                  <Text style={{ color: "#D92D20", fontFamily: "REM_BOLD" }}>{t("approvals.reject")}</Text>
-                </Pressable>
-                <Pressable disabled={busy === p.id} onPress={() => review(p, "approved")}
-                  style={{ flex: 1, backgroundColor: "#CDEFD3", borderRadius: 24, paddingVertical: 12, alignItems: "center" }}>
-                  <Text style={{ color: "#14532D", fontFamily: "REM_BOLD" }}>{t("approvals.approve")}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ))
-        )}
-      </View>
-    </ScrollView>
+      {offline && (
+        <Text
+          style={{
+            color: "#7A3E00",
+            backgroundColor: "#FFD9A8",
+            borderRadius: 16,
+            padding: 8,
+            textAlign: "center",
+            fontSize: 11,
+            fontFamily: "REM_BOLD",
+          }}
+        >
+          Couldn't reach the server. Showing saved data. Approving needs internet.
+        </Text>
+      )}
+
+      {loading ? (
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          icon="person-add-outline"
+          title={tab === "Pending" ? "No accounts waiting" : `No ${tab.toLowerCase()} accounts`}
+          sub={tab === "Pending" ? "New sign-ups will appear here." : undefined}
+        />
+      ) : (
+        shown.map((a) => {
+          const open = openId === a.id;
+          const busy = busyId === a.id;
+          const isOfficial = a.requested_role === "official";
+          return (
+            <Pressable key={a.id} onPress={() => setOpenId(open ? null : a.id)}>
+              <Card style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Ionicons
+                    name={isOfficial ? "shield-checkmark-outline" : "person-outline"}
+                    size={22}
+                    color={INK}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>
+                      {a.full_name ?? "No name"}
+                    </Text>
+                    <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
+                      {a.email}
+                    </Text>
+                  </View>
+                  <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={MUTED} />
+                </View>
+
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <StatusChip status={LABEL[a.status]} />
+                  <Chip
+                    label={isOfficial ? "Official" : "Resident"}
+                    bg={isOfficial ? "#FFD9A8" : "#FFF1C2"}
+                    text={isOfficial ? "#7A3E00" : "#6B4A00"}
+                  />
+                  <Text style={{ marginLeft: "auto", color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
+                    {new Date(a.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}
+                  </Text>
+                </View>
+
+                {open && (
+                  <View style={{ gap: 10, marginTop: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: "#F5E6BE" }}>
+                    {a.contact ? <Line icon="call-outline" text={a.contact} /> : null}
+                    {isOfficial ? (
+                      <>
+                        {a.position ? <Line icon="ribbon-outline" text={a.position} /> : null}
+                        {a.id_number ? <Line icon="id-card-outline" text={`Official ID: ${a.id_number}`} /> : null}
+                      </>
+                    ) : (
+                      <>
+                        {a.birthdate ? <Line icon="calendar-outline" text={`${a.birthdate} · ${a.sex ?? ""} · ${a.civil_status ?? ""}`} /> : null}
+                        {a.address ? <Line icon="home-outline" text={`${a.address}${a.purok ? ", " + a.purok : ""}`} /> : null}
+                      </>
+                    )}
+
+                    <Text style={{ color: INK, fontSize: 12, fontFamily: "REM_BOLD" }}>Submitted ID</Text>
+                    <IdPhoto userId={a.id} />
+
+                    {a.status === "pending" && (
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        <ActionButton
+                          label="Reject"
+                          icon="close-outline"
+                          tone="danger"
+                          disabled={busy}
+                          onPress={() => review(a, false)}
+                        />
+                        <ActionButton
+                          label="Approve"
+                          icon="checkmark-outline"
+                          tone="success"
+                          disabled={busy}
+                          onPress={() => review(a, true)}
+                        />
+                      </View>
+                    )}
+                  </View>
+                )}
+              </Card>
+            </Pressable>
+          );
+        })
+      )}
+    </Page>
   );
 }
