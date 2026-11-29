@@ -589,6 +589,8 @@ export default function ProfileScreen() {
               label="Notifications"
               onPress={() => router.navigate("/notifications" as any)}
             />
+            <SettingRow icon="time-outline" label="Activity history" onPress={() => router.navigate("/activity" as any)} />
+            <SettingRow icon="chatbubble-ellipses-outline" label="Send feedback" onPress={() => router.navigate("/feedback" as any)} />
             <SettingRow icon="lock-closed-outline" label="Change password" onPress={() => setPwOpen(true)} />
             <SettingRow
               icon="help-circle-outline"

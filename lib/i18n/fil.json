@@ -1,7 +1,21 @@
 {
-  "tabs": { "home": "Home", "requests": "Mga Hiling", "reports": "Mga Ulat", "sos": "SOS", "profile": "Profile", "settings": "Mga Setting" },
-  "login": { "button": "Mag-log in", "forgot": "Nakalimutan ang password?", "newUser": "Bagong user?", "create": "Gumawa ng account" },
-  "requests": { "ready": "Handa na ang iyong {{doc}}" },
+  "tabs": {
+    "home": "Home",
+    "requests": "Mga Hiling",
+    "reports": "Mga Ulat",
+    "sos": "SOS",
+    "profile": "Profile",
+    "settings": "Mga Setting"
+  },
+  "login": {
+    "button": "Mag-log in",
+    "forgot": "Nakalimutan ang password?",
+    "newUser": "Bagong user?",
+    "create": "Gumawa ng account"
+  },
+  "requests": {
+    "ready": "Handa na ang iyong {{doc}}"
+  },
   "settings": {
     "language": "Wika",
     "preferences": "Mga Kagustuhan",
@@ -129,7 +143,11 @@
     "Illegal Dumping": "Ilegal na Pagtatapon ng Basura",
     "Other": "Iba pa"
   },
-  "urgency": { "Low": "Mababa", "Medium": "Katamtaman", "Urgent": "Apurahan" },
+  "urgency": {
+    "Low": "Mababa",
+    "Medium": "Katamtaman",
+    "Urgent": "Apurahan"
+  },
   "sos": {
     "kindOfEmergency": "Anong uri ng emergency?",
     "pressHold": "Pindutin at hawakan",
@@ -167,8 +185,13 @@
     "Disaster": "Sakuna",
     "Other": "Iba pa"
   },
-  "hotlines": { "Emergency": "Emergency", "Barangay": "Barangay", "Police": "Pulis", "Fire": "Bumbero" },
-    "common": {
+  "hotlines": {
+    "Emergency": "Emergency",
+    "Barangay": "Barangay",
+    "Police": "Pulis",
+    "Fire": "Bumbero"
+  },
+  "common": {
     "loading": "Naglo-load...",
     "cancel": "Kanselahin",
     "offline": "Hindi maabot ang server. Ipinapakita ang naka-save na datos."
@@ -201,14 +224,30 @@
       "pending": "Mga nakabinbing hiling",
       "newReports": "Mga bagong ulat",
       "toApprove": "Mga residenteng aaprubahan",
-      "resolvedWeek": "Naresolba ngayong linggo"
+      "activity": "Kasaysayan ng aktibidad",
+      "activitySub": "Lahat ng nangyari sa account mo"
     },
     "actions": {
-      "requests": { "label": "Mga hiling na dokumento", "sub": "Iproseso at ilabas ang mga sertipiko" },
-      "reports": { "label": "Mga ulat ng insidente", "sub": "Suriin at i-update ang katayuan ng ulat" },
-      "approvals": { "label": "Pag-apruba ng residente", "sub": "I-verify ang mga bagong nagparehistro" },
-      "announcements": { "label": "Mga anunsyo", "sub": "Mag-post ng balita, abiso at kaganapan" },
-      "directory": { "label": "Direktoryo ng residente", "sub": "Maghanap ng mga residente" }
+      "requests": {
+        "label": "Mga hiling na dokumento",
+        "sub": "Iproseso at ilabas ang mga sertipiko"
+      },
+      "reports": {
+        "label": "Mga ulat ng insidente",
+        "sub": "Suriin at i-update ang katayuan ng ulat"
+      },
+      "approvals": {
+        "label": "Pag-apruba ng residente",
+        "sub": "I-verify ang mga bagong nagparehistro"
+      },
+      "announcements": {
+        "label": "Mga anunsyo",
+        "sub": "Mag-post ng balita, abiso at kaganapan"
+      },
+      "directory": {
+        "label": "Direktoryo ng residente",
+        "sub": "Maghanap ng mga residente"
+      }
     },
     "activity": {
       "report": "Bagong insidente: {{type}}, {{address}}",
@@ -249,14 +288,35 @@
     "needInternet": "Kailangan mo ng internet para baguhin ang katayuan ng hiling."
   },
   "approvals": {
-    "title": "Pag-apruba ng residente",
+    "title": "Pag-apruba ng Account",
     "loadFail": "Hindi ma-load",
     "none": "Walang nakabinbing pagpaparehistro.",
-    "approveQ": "Aprubahan ang residente?",
-    "rejectQ": "Tanggihan ang residente?",
+    "approveQ": "Aprubahan ang account?",
+    "rejectQ": "Tanggihan ang account?",
+    "approveBody": "Makakapag-log in bilang {{role}} ang {{name}}.",
+    "rejectBody": "Hindi makakapag-log in ang {{name}}.",
     "approve": "Aprubahan",
     "reject": "Tanggihan",
-    "failed": "Nabigo"
+    "failed": "Nabigo",
+    "updateFail": "Hindi ma-update",
+    "needInternet": "Kailangan mo ng internet para dito.",
+    "offline": "Hindi maabot ang server. Ipinapakita ang naka-save na datos. Kailangan ng internet para mag-apruba.",
+    "status": {
+      "pending": "Nakabinbin",
+      "approved": "Naaprubahan",
+      "rejected": "Tinanggihan"
+    },
+    "emptyPending": "Walang account na naghihintay",
+    "emptyPendingSub": "Lalabas dito ang mga bagong nagparehistro.",
+    "emptyApproved": "Walang naaprubahang account",
+    "emptyRejected": "Walang tinanggihang account",
+    "noName": "Walang pangalan",
+    "thisUser": "user na ito",
+    "official": "Opisyal",
+    "resident": "Residente",
+    "officialId": "ID ng Opisyal: {{id}}",
+    "submittedId": "Isinumiteng ID",
+    "noIdPhoto": "Walang na-upload na larawan ng ID."
   },
   "manage": {
     "title": "Mga Anunsyo",
@@ -294,7 +354,7 @@
     "delete": "Burahin",
     "deleteFail": "Hindi mabura"
   },
-    "officialSos": {
+  "officialSos": {
     "title": "Mga SOS Alerto",
     "offline": "Hindi maabot ang server. Hindi lalabas ang mga bagong alerto hangga't wala kang koneksyon.",
     "emptyActive": "Walang aktibong alerto",
@@ -330,5 +390,56 @@
     "civil": "Katayuang sibil",
     "call": "Tawagan",
     "text": "Mag-text"
+  },
+  "activity": {
+    "title": "Kasaysayan ng Aktibidad",
+    "filters": {
+      "all": "Lahat",
+      "year": "Ngayong taon",
+      "month": "Ngayong buwan",
+      "today": "Ngayon",
+      "date": "Tiyak na petsa"
+    },
+    "pickDate": "Pumili ng petsa",
+    "today": "Ngayon",
+    "yesterday": "Kahapon",
+    "request": "Humiling ka ng {{doc}}",
+    "report": "Nag-ulat ka: {{type}}",
+    "reportResolved": "Naresolba na ang iyong ulat",
+    "sos": "Nagpadala ka ng SOS alert",
+    "feedback": "Nagpadala ka ng feedback",
+    "update": "Update sa account",
+    "countOne": "1 aktibidad",
+    "countMany": "{{n}} na aktibidad",
+    "emptyAll": "Wala pang aktibidad",
+    "emptyAllSub": "Lalabas dito ang mga ginagawa mo sa app.",
+    "emptyPeriod": "Walang aktibidad sa panahong ito",
+    "emptyPeriodSub": "Subukan ang ibang filter.",
+    "emptyDate": "Walang aktibidad noong {{date}}.",
+    "footnote": "Hindi kasama ang mga pagbabago sa iyong profile."
+  },
+  "feedback": {
+    "title": "Magbigay ng Feedback",
+    "intro": "Sabihin sa amin kung ano ang maayos, ano ang hindi, o ano ang gusto mong makita.",
+    "category": "Uri ng feedback",
+    "categories": {
+      "Suggestion": "Mungkahi",
+      "Problem": "Problema",
+      "Compliment": "Papuri",
+      "Other": "Iba pa"
+    },
+    "rating": "Rating (opsyonal)",
+    "stars": "{{n}} bituin",
+    "message": "Mensahe",
+    "placeholder": "Isulat dito ang iyong feedback...",
+    "send": "Ipadala ang Feedback",
+    "missingTitle": "Walang mensahe",
+    "missingBody": "Isulat muna ang iyong feedback bago ipadala.",
+    "failTitle": "Hindi naipadala ang feedback",
+    "sentTitle": "Salamat!",
+    "sentBody": "Naipadala na ang iyong feedback.",
+    "queuedTitle": "Naka-save para mamaya",
+    "queuedBody": "Offline ka. Ipapadala ang iyong feedback kapag nakakonekta ka na ulit.",
+    "ok": "OK"
   }
 }

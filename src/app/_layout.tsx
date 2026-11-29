@@ -118,6 +118,8 @@ function RootNavigator() {
           }}
         />
         <Tabs.Screen name="notifications" options={{ href: null }} />
+        <Tabs.Screen name="activity" options={{ href: null }} />
+        <Tabs.Screen name="feedback" options={{ href: null }} />
       </Tabs.Protected>
 
       {/* ---------- LOGGED OUT: tab bar hidden ---------- */}

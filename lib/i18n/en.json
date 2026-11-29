@@ -201,7 +201,8 @@
       "pending": "Pending requests",
       "newReports": "New reports",
       "toApprove": "Residents to approve",
-      "resolvedWeek": "Resolved this week"
+      "activity": "Activity history",
+      "activitySub": "Everything on your account"
     },
     "actions": {
       "requests": { "label": "Document requests", "sub": "Process and release certificates" },
@@ -249,14 +250,35 @@
     "needInternet": "You need internet to change a request's status."
   },
   "approvals": {
-    "title": "Resident approvals",
+    "title": "Account Approvals",
     "loadFail": "Couldn't load",
     "none": "No pending registrations.",
-    "approveQ": "Approve resident?",
-    "rejectQ": "Reject resident?",
+    "approveQ": "Approve account?",
+    "rejectQ": "Reject account?",
+    "approveBody": "{{name}} will be able to log in as a {{role}}.",
+    "rejectBody": "{{name}} will not be able to log in.",
     "approve": "Approve",
     "reject": "Reject",
-    "failed": "Failed"
+    "failed": "Failed",
+    "updateFail": "Couldn't update",
+    "needInternet": "You need internet to do this.",
+    "offline": "Couldn't reach the server. Showing saved data. Approving needs internet.",
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "emptyPending": "No accounts waiting",
+    "emptyPendingSub": "New sign-ups will appear here.",
+    "emptyApproved": "No approved accounts",
+    "emptyRejected": "No rejected accounts",
+    "noName": "No name",
+    "thisUser": "this user",
+    "official": "Official",
+    "resident": "Resident",
+    "officialId": "Official ID: {{id}}",
+    "submittedId": "Submitted ID",
+    "noIdPhoto": "No ID photo uploaded."
   },
   "manage": {
     "title": "Announcements",
@@ -330,5 +352,56 @@
     "civil": "Civil status",
     "call": "Call",
     "text": "Text"
+  },
+  "activity": {
+    "title": "Activity History",
+    "filters": {
+      "all": "All",
+      "year": "This year",
+      "month": "This month",
+      "today": "Today",
+      "date": "Specific date"
+    },
+    "pickDate": "Pick a date",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "request": "You requested {{doc}}",
+    "report": "You reported: {{type}}",
+    "reportResolved": "Your report was resolved",
+    "sos": "You sent an SOS alert",
+    "feedback": "You sent feedback",
+    "update": "Account update",
+    "countOne": "1 activity",
+    "countMany": "{{n}} activities",
+    "emptyAll": "No activity yet",
+    "emptyAllSub": "What you do in the app will show up here.",
+    "emptyPeriod": "Nothing in this period",
+    "emptyPeriodSub": "Try a different filter.",
+    "emptyDate": "No activity on {{date}}.",
+    "footnote": "Changes to your profile aren't included."
+  },
+  "feedback": {
+    "title": "Send Feedback",
+    "intro": "Tell us what's working, what isn't, or what you'd like to see.",
+    "category": "Type of feedback",
+    "categories": {
+      "Suggestion": "Suggestion",
+      "Problem": "Problem",
+      "Compliment": "Compliment",
+      "Other": "Other"
+    },
+    "rating": "Rating (optional)",
+    "stars": "{{n}} stars",
+    "message": "Message",
+    "placeholder": "Write your feedback here...",
+    "send": "Send Feedback",
+    "missingTitle": "No message",
+    "missingBody": "Write your feedback before sending.",
+    "failTitle": "Couldn't send feedback",
+    "sentTitle": "Thank you!",
+    "sentBody": "Your feedback has been sent.",
+    "queuedTitle": "Saved for later",
+    "queuedBody": "You're offline. Your feedback will be sent when you're connected again.",
+    "ok": "OK"
   }
 }

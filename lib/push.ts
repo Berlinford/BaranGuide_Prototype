@@ -68,8 +68,7 @@ export async function registerForPush(): Promise<"ok" | "denied" | "unsupported"
     step = "save";
     const { error } = await supabase.rpc("save_push_token", { p_token: token });
     if (error) { Alert.alert("push", "save error: " + error.message); return "unsupported"; }
-
-    Alert.alert("push", "saved " + token.slice(0, 25));
+    
     return "ok";
   } catch (e) {
     Alert.alert("push", "failed at " + step + ": " + String(e));

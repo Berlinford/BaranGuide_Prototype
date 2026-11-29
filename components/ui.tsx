@@ -172,11 +172,14 @@ export function FilterTabs<T extends string>({
   value,
   onChange,
   counts,
+  labels,
 }: {
   options: readonly T[];
   value: T;
   onChange: (v: T) => void;
   counts?: Record<T, number>;
+  /** Text shown on each tab. Without it, the option value itself is shown. */
+  labels?: Partial<Record<T, string>>;
 }) {
   return (
     <ScrollView
@@ -201,7 +204,9 @@ export function FilterTabs<T extends string>({
               backgroundColor: active ? INK : "#fff",
             }}
           >
-            <Text style={{ color: active ? GOLD : INK, fontSize: 12, fontFamily: "REM_BOLD" }}>{o}</Text>
+            <Text style={{ color: active ? GOLD : INK, fontSize: 12, fontFamily: "REM_BOLD" }}>
+              {labels?.[o] ?? o}
+            </Text>
             {counts ? (
               <View
                 style={{
@@ -280,9 +285,10 @@ export function Chip({ label, bg, text }: { label: string; bg: string; text: str
   );
 }
 
-export function StatusChip({ status }: { status: string }) {
+export function StatusChip({ status, label }: { status: string; label?: string }) {
   const c = statusStyle(status);
-  return <Chip label={status} bg={c.bg} text={c.text} />;
+  // `status` picks the colors; `label` (optional) is the translated text shown on the chip
+  return <Chip label={label ?? status} bg={c.bg} text={c.text} />;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {

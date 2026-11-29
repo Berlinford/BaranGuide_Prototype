@@ -27,7 +27,6 @@ type Dashboard = {
   processing: number; // document requests being worked on
   newReports: number; // incident reports still "Received"
   toApprove: number; // residents waiting for approval
-  resolvedWeek: number; // reports resolved in the last 7 days
   sos: Sos[]; // active SOS alerts
   activity: Activity[];
 };
@@ -37,7 +36,6 @@ const EMPTY: Dashboard = {
   processing: 0,
   newReports: 0,
   toApprove: 0,
-  resolvedWeek: 0,
   sos: [],
   activity: [],
 };
@@ -125,14 +123,11 @@ export default function OfficialHome() {
   );
 
   const dash = useCached<Dashboard>("official-home-v2", async () => {
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-
     const [
       submitted,
       processing,
       newReports,
       toApprove,
-      resolvedWeek,
       sos,
       reportsRecent,
       reportsResolved,
@@ -143,7 +138,6 @@ export default function OfficialHome() {
       countOf("document_requests").eq("status", "Processing"),
       countOf("incident_reports").eq("status", "Received"),
       countOf("profiles").eq("status", "pending").eq("requested_role", "resident"),
-      countOf("incident_reports").eq("status", "Resolved").gte("resolved_at", weekAgo),
       supabase
         .from("sos_alerts")
         .select("id, type, location, resident_name, created_at")
@@ -176,7 +170,7 @@ export default function OfficialHome() {
     ]);
 
     const all = [
-      submitted, processing, newReports, toApprove, resolvedWeek,
+      submitted, processing, newReports, toApprove,
       sos, reportsRecent, reportsResolved, requestsRecent, signupsRecent,
     ];
     const failed = all.find((r) => r.error);
@@ -232,7 +226,6 @@ export default function OfficialHome() {
       processing: processing.count ?? 0,
       newReports: newReports.count ?? 0,
       toApprove: toApprove.count ?? 0,
-      resolvedWeek: resolvedWeek.count ?? 0,
       sos: (sos.data ?? []) as Sos[],
       activity: activity.slice(0, 6),
     };
@@ -272,11 +265,12 @@ export default function OfficialHome() {
   const me = profile.data;
   const displayName = [me?.position, me?.full_name].filter(Boolean).join(" ") || t("official.barangayOfficial");
 
-  const stats: { label: string; value: number; icon: IconName; route: string; tint: string }[] = [
+  // A tile with no `value` is a shortcut, shown as a label and a short line instead of a number.
+  const stats: { label: string; value?: number; sub?: string; icon: IconName; route: string; tint: string }[] = [
     { label: t("official.stats.pending"), value: d.submitted + d.processing, icon: "document-text-outline", route: "/official-requests", tint: "#FFD966" },
     { label: t("official.stats.newReports"), value: d.newReports, icon: "megaphone-outline", route: "/official-reports", tint: "#FFD9A8" },
     { label: t("official.stats.toApprove"), value: d.toApprove, icon: "person-add-outline", route: "/approvals", tint: "#FFF1C2" },
-    { label: t("official.stats.resolvedWeek"), value: d.resolvedWeek, icon: "checkmark-done-outline", route: "/official-reports", tint: "#CDEFD3" },
+    { label: t("official.stats.activity"), sub: t("official.stats.activitySub"), icon: "time-outline", route: "/activity", tint: "#CDEFD3" },
   ];
 
   return (
@@ -443,10 +437,19 @@ export default function OfficialHome() {
                 <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: s.tint, alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name={s.icon} size={22} color={INK} />
                 </View>
-                <View>
-                  <Text style={{ color: INK, fontSize: 28, fontFamily: "REM_BOLD" }}>{s.value}</Text>
-                  <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{s.label}</Text>
-                </View>
+                {s.value === undefined ? (
+                  <View>
+                    <Text style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>{s.label}</Text>
+                    {s.sub ? (
+                      <Text style={{ color: MUTED, fontSize: 12, marginTop: 2, fontFamily: "REM_REGULAR" }}>{s.sub}</Text>
+                    ) : null}
+                  </View>
+                ) : (
+                  <View>
+                    <Text style={{ color: INK, fontSize: 28, fontFamily: "REM_BOLD" }}>{s.value}</Text>
+                    <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{s.label}</Text>
+                  </View>
+                )}
               </Pressable>
             ))}
           </View>

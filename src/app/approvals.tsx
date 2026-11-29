@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Image, Pressable, Text, View } from "react-native";
 import {
   ActionButton,
@@ -43,6 +44,7 @@ const LABEL: Record<Account["status"], string> = {
 };
 
 function IdPhoto({ userId }: { userId: string }) {
+  const { t } = useTranslation();
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "none">("loading");
 
@@ -64,7 +66,7 @@ function IdPhoto({ userId }: { userId: string }) {
 
   if (state === "loading") return <ActivityIndicator color={INK} />;
   if (state === "none")
-    return <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>No ID photo uploaded.</Text>;
+    return <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{t("approvals.noIdPhoto")}</Text>;
   return (
     <Image
       source={{ uri: url! }}
@@ -84,6 +86,8 @@ function Line({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: stri
 }
 
 export default function Approvals() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "fil" ? "fil-PH" : "en-PH";
   const [tab, setTab] = useState<Tab>("Pending");
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -121,18 +125,20 @@ export default function Approvals() {
     Rejected: count("rejected"),
   };
   const shown = all.filter((a) => LABEL[a.status] === tab);
+  const statusText = (status: string) => t(`approvals.status.${status.toLowerCase()}`, { defaultValue: status });
+  const tabLabels = { Pending: statusText("Pending"), Approved: statusText("Approved"), Rejected: statusText("Rejected") };
 
   const review = (a: Account, approve: boolean) => {
-    const name = a.full_name ?? a.email ?? "this user";
+    const name = a.full_name ?? a.email ?? t("approvals.thisUser");
     Alert.alert(
-      approve ? "Approve account?" : "Reject account?",
+      approve ? t("approvals.approveQ") : t("approvals.rejectQ"),
       approve
-        ? `${name} will be able to log in as a ${a.requested_role}.`
-        : `${name} will not be able to log in.`,
+        ? t("approvals.approveBody", { name, role: t(`approvals.${a.requested_role}`).toLowerCase() })
+        : t("approvals.rejectBody", { name }),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: approve ? "Approve" : "Reject",
+          text: approve ? t("approvals.approve") : t("approvals.reject"),
           style: approve ? "default" : "destructive",
           onPress: async () => {
             if (busyId) return;
@@ -140,7 +146,7 @@ export default function Approvals() {
             const { error } = await supabase.rpc("review_account", { p_id: a.id, p_approve: approve });
             setBusyId(null);
             if (error) {
-              Alert.alert("Couldn't update", error.code ? error.message : "You need internet to do this.");
+              Alert.alert(t("approvals.updateFail"), error.code ? error.message : t("approvals.needInternet"));
               return;
             }
             setOpenId(null);
@@ -152,8 +158,8 @@ export default function Approvals() {
   };
 
   return (
-    <Page title="Account Approvals" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
-      <FilterTabs options={TABS} value={tab} onChange={setTab} counts={counts} />
+    <Page title={t("approvals.title")} variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+      <FilterTabs options={TABS} value={tab} onChange={setTab} counts={counts} labels={tabLabels} />
 
       {offline && (
         <Text
@@ -167,17 +173,23 @@ export default function Approvals() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. Showing saved data. Approving needs internet.
+          {t("approvals.offline")}
         </Text>
       )}
 
       {loading ? (
-        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : shown.length === 0 ? (
         <EmptyState
           icon="person-add-outline"
-          title={tab === "Pending" ? "No accounts waiting" : `No ${tab.toLowerCase()} accounts`}
-          sub={tab === "Pending" ? "New sign-ups will appear here." : undefined}
+          title={
+            tab === "Pending"
+              ? t("approvals.emptyPending")
+              : tab === "Approved"
+              ? t("approvals.emptyApproved")
+              : t("approvals.emptyRejected")
+          }
+          sub={tab === "Pending" ? t("approvals.emptyPendingSub") : undefined}
         />
       ) : (
         shown.map((a) => {
@@ -195,7 +207,7 @@ export default function Approvals() {
                   />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>
-                      {a.full_name ?? "No name"}
+                      {a.full_name ?? t("approvals.noName")}
                     </Text>
                     <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
                       {a.email}
@@ -205,14 +217,14 @@ export default function Approvals() {
                 </View>
 
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <StatusChip status={LABEL[a.status]} />
+                  <StatusChip status={LABEL[a.status]} label={statusText(LABEL[a.status])} />
                   <Chip
-                    label={isOfficial ? "Official" : "Resident"}
+                    label={isOfficial ? t("approvals.official") : t("approvals.resident")}
                     bg={isOfficial ? "#FFD9A8" : "#FFF1C2"}
                     text={isOfficial ? "#7A3E00" : "#6B4A00"}
                   />
                   <Text style={{ marginLeft: "auto", color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
-                    {new Date(a.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}
+                    {new Date(a.created_at).toLocaleDateString(locale, { month: "short", day: "numeric" })}
                   </Text>
                 </View>
 
@@ -222,7 +234,7 @@ export default function Approvals() {
                     {isOfficial ? (
                       <>
                         {a.position ? <Line icon="ribbon-outline" text={a.position} /> : null}
-                        {a.id_number ? <Line icon="id-card-outline" text={`Official ID: ${a.id_number}`} /> : null}
+                        {a.id_number ? <Line icon="id-card-outline" text={t("approvals.officialId", { id: a.id_number })} /> : null}
                       </>
                     ) : (
                       <>
@@ -231,20 +243,20 @@ export default function Approvals() {
                       </>
                     )}
 
-                    <Text style={{ color: INK, fontSize: 12, fontFamily: "REM_BOLD" }}>Submitted ID</Text>
+                    <Text style={{ color: INK, fontSize: 12, fontFamily: "REM_BOLD" }}>{t("approvals.submittedId")}</Text>
                     <IdPhoto userId={a.id} />
 
                     {a.status === "pending" && (
                       <View style={{ flexDirection: "row", gap: 10 }}>
                         <ActionButton
-                          label="Reject"
+                          label={t("approvals.reject")}
                           icon="close-outline"
                           tone="danger"
                           disabled={busy}
                           onPress={() => review(a, false)}
                         />
                         <ActionButton
-                          label="Approve"
+                          label={t("approvals.approve")}
                           icon="checkmark-outline"
                           tone="success"
                           disabled={busy}
