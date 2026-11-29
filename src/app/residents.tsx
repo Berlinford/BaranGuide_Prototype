@@ -1,10 +1,10 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Linking, Pressable, Text, View } from "react-native";
 import {
   ActionButton,
   EmptyState,
-  FilterTabs,
   GOLD,
   InfoRow,
   initialsOf,
@@ -28,9 +28,6 @@ type Resident = {
   civil_status: string | null;
 };
 
-const PUROKS = ["All", "Purok 1", "Purok 2", "Purok 3", "Purok 4", "Purok 5"] as const;
-type PurokFilter = (typeof PUROKS)[number];
-
 // "1990-03-12" -> "Mar 12, 1990" (anything else is shown as typed)
 function birthdateLabel(b: string | null) {
   if (!b) return "—";
@@ -45,8 +42,8 @@ function birthdateLabel(b: string | null) {
 }
 
 export default function Residents() {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [purok, setPurok] = useState<PurokFilter>("All");
   const [openId, setOpenId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -80,17 +77,17 @@ export default function Residents() {
     .filter((r) => {
       const name = r.full_name ?? "";
       const address = r.address ?? "";
-      return (purok === "All" || r.purok === purok) && `${name} ${address}`.toLowerCase().includes(q);
+      const purok = r.purok ?? "";
+      return `${name} ${address} ${purok}`.toLowerCase().includes(q);
     })
     .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? ""));
 
   const open = residents.find((r) => r.id === openId) ?? null;
-  const nameOf = (r: Resident) => r.full_name?.trim() || "Unnamed resident";
+  const nameOf = (r: Resident) => r.full_name?.trim() || t("residents.unnamed");
 
   return (
-    <Page title="Resident Directory" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search by name or address" />
-      <FilterTabs options={PUROKS} value={purok} onChange={setPurok} />
+    <Page title={t("residents.title")} variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+      <SearchBar value={query} onChangeText={setQuery} placeholder={t("residents.searchPh")} />
 
       {offline && (
         <Text
@@ -104,18 +101,18 @@ export default function Residents() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. Showing saved data.
+          {t("common.offline")}
         </Text>
       )}
 
       <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR", marginLeft: 4 }}>
-        {shown.length} {shown.length === 1 ? "resident" : "residents"}
+        {t(shown.length === 1 ? "residents.countOne" : "residents.countMany", { n: shown.length })}
       </Text>
 
       {loading ? (
-        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : shown.length === 0 ? (
-        <EmptyState icon="people-outline" title="No residents found" sub="Try a different name or purok." />
+        <EmptyState icon="people-outline" title={t("residents.emptyTitle")} sub={t("residents.emptySub")} />
       ) : (
         <View style={{ gap: 10 }}>
           {shown.map((r) => (
@@ -150,7 +147,7 @@ export default function Residents() {
                   {nameOf(r)}
                 </Text>
                 <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
-                  {[r.purok, r.address].filter(Boolean).join(" · ") || "No address yet"}
+                  {[r.purok, r.address].filter(Boolean).join(" · ") || t("residents.noAddress")}
                 </Text>
               </View>
             </Pressable>
@@ -163,23 +160,23 @@ export default function Residents() {
           <>
             <InfoRow
               icon="home-outline"
-              label="Address"
+              label={t("residents.address")}
               value={[open.address, open.purok].filter(Boolean).join(", ") || "—"}
             />
-            <InfoRow icon="call-outline" label="Contact" value={open.contact || "—"} />
-            <InfoRow icon="calendar-outline" label="Birthdate" value={birthdateLabel(open.birthdate)} />
-            <InfoRow icon="male-female-outline" label="Sex" value={open.sex || "—"} />
-            <InfoRow icon="heart-outline" label="Civil status" value={open.civil_status || "—"} />
+            <InfoRow icon="call-outline" label={t("residents.contact")} value={open.contact || "—"} />
+            <InfoRow icon="calendar-outline" label={t("residents.birthdate")} value={birthdateLabel(open.birthdate)} />
+            <InfoRow icon="male-female-outline" label={t("residents.sex")} value={open.sex || "—"} />
+            <InfoRow icon="heart-outline" label={t("residents.civil")} value={open.civil_status || "—"} />
             {open.contact ? (
               <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
                 <ActionButton
-                  label="Call"
+                  label={t("residents.call")}
                   icon="call-outline"
                   tone="dark"
                   onPress={() => Linking.openURL(`tel:${open.contact}`)}
                 />
                 <ActionButton
-                  label="Text"
+                  label={t("residents.text")}
                   icon="chatbubble-outline"
                   tone="ghost"
                   onPress={() => Linking.openURL(`sms:${open.contact}`)}

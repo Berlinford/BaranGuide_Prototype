@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { CREAM, DARK, GOLD, IconName, INK, MUTED, RED } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
@@ -10,7 +12,16 @@ import { useCached } from "../../lib/offline";
 import { supabase } from "../../lib/supabase";
 
 type Sos = { id: string; type: string; location: string; resident_name: string | null; created_at: string };
-type Activity = { id: string; icon: IconName; text: string; at: string; color: string };
+type Activity = {
+  id: string;
+  icon: IconName;
+  kind: "report" | "resolved" | "request" | "signup";
+  type?: string; // incident type or document type, as stored (English)
+  address?: string;
+  name?: string;
+  at: string;
+  color: string;
+};
 type Dashboard = {
   submitted: number; // new document requests nobody has started
   processing: number; // document requests being worked on
@@ -31,38 +42,51 @@ const EMPTY: Dashboard = {
   activity: [],
 };
 
-const ACTIONS: { label: string; sub: string; icon: IconName; route: string }[] = [
-  { label: "Document requests", sub: "Process and release certificates", icon: "document-text-outline", route: "/official-requests" },
-  { label: "Incident reports", sub: "Check and update report status", icon: "alert-circle-outline", route: "/official-reports" },
-  { label: "Resident approvals", sub: "Verify new sign-ups", icon: "people-outline", route: "/approvals" },
-  { label: "Announcements", sub: "Post news, advisories and events", icon: "megaphone-outline", route: "/announcements-manage" },
-  { label: "Resident directory", sub: "Look up residents", icon: "book-outline", route: "/residents" },
+const ACTIONS: { key: string; icon: IconName; route: string }[] = [
+  { key: "requests", icon: "document-text-outline", route: "/official-requests" },
+  { key: "reports", icon: "alert-circle-outline", route: "/official-reports" },
+  { key: "approvals", icon: "people-outline", route: "/approvals" },
+  { key: "announcements", icon: "megaphone-outline", route: "/announcements-manage" },
+  { key: "directory", icon: "book-outline", route: "/residents" },
 ];
 
-function greeting() {
+function greeting(t: TFunction) {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning,";
-  if (h < 18) return "Good afternoon,";
-  return "Good evening,";
+  if (h < 12) return t("official.morning");
+  if (h < 18) return t("official.afternoon");
+  return t("official.evening");
 }
 
-function timeAgo(iso: string, now: number) {
+function timeAgo(iso: string, now: number, t: TFunction) {
   const s = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return "Just now";
+  if (s < 60) return t("time.justNow");
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return t("time.min", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} ${h === 1 ? "hr" : "hrs"} ago`;
+  if (h < 24) return t(h === 1 ? "time.hr" : "time.hrs", { n: h });
   const d = Math.floor(h / 24);
-  return `${d} ${d === 1 ? "day" : "days"} ago`;
+  return t(d === 1 ? "time.day" : "time.days", { n: d });
 }
 
-// "Ana Cruz" -> "A. Cruz"
+// "Ana Cruz" -> "A. Cruz" (empty when there is no name)
 function shortName(full?: string | null) {
   const parts = (full ?? "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "a resident";
+  if (parts.length === 0) return "";
   if (parts.length === 1) return parts[0];
   return `${parts[0][0].toUpperCase()}. ${parts[parts.length - 1]}`;
+}
+
+// builds the sentence when the screen draws, so it follows the chosen language
+function activityText(a: Activity, t: TFunction) {
+  const label = a.type
+    ? t(`${a.kind === "request" ? "docTypes" : "incidentTypes"}.${a.type}`, { defaultValue: a.type })
+    : "";
+  return t(`official.activity.${a.kind}`, {
+    type: label,
+    doc: label,
+    address: a.address ?? "",
+    name: a.name || t("official.aResident"),
+  });
 }
 
 function SectionTitle({ children }: { children: string }) {
@@ -73,6 +97,7 @@ const countOf = (table: string) => supabase.from(table).select("id", { count: "e
 
 export default function OfficialHome() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { userId } = useAuth();
   const unread = useUnreadCount(userId);
   const go = (path: string) => router.navigate(path as any);
@@ -82,8 +107,8 @@ export default function OfficialHome() {
 
   // keeps "5 min ago" labels fresh
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(t);
+    const id = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(id);
   }, []);
 
   const profile = useCached<{ full_name: string | null; position: string | null }>(
@@ -99,7 +124,7 @@ export default function OfficialHome() {
     }
   );
 
-  const dash = useCached<Dashboard>("official-home", async () => {
+  const dash = useCached<Dashboard>("official-home-v2", async () => {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
     const [
@@ -162,7 +187,9 @@ export default function OfficialHome() {
       activity.push({
         id: `report-${r.id}`,
         icon: "alert-circle-outline",
-        text: `New incident: ${r.type}, ${r.address}`,
+        kind: "report",
+        type: r.type,
+        address: r.address,
         at: r.created_at,
         color: "#FFD9A8",
       });
@@ -171,7 +198,8 @@ export default function OfficialHome() {
       activity.push({
         id: `resolved-${r.id}`,
         icon: "checkmark-done-outline",
-        text: `${r.type} report marked resolved`,
+        kind: "resolved",
+        type: r.type,
         at: r.resolved_at,
         color: "#CDEFD3",
       });
@@ -180,7 +208,9 @@ export default function OfficialHome() {
       activity.push({
         id: `request-${r.id}`,
         icon: "document-text-outline",
-        text: `${r.doc_type} requested by ${shortName(r.full_name)}`,
+        kind: "request",
+        type: r.doc_type,
+        name: shortName(r.full_name),
         at: r.created_at,
         color: "#FFD966",
       });
@@ -189,7 +219,8 @@ export default function OfficialHome() {
       activity.push({
         id: `signup-${r.id}`,
         icon: "person-add-outline",
-        text: `${shortName(r.full_name)} signed up and awaits approval`,
+        kind: "signup",
+        name: shortName(r.full_name),
         at: r.created_at,
         color: "#FFF1C2",
       });
@@ -239,17 +270,14 @@ export default function OfficialHome() {
 
   const d = dash.data ?? EMPTY;
   const me = profile.data;
-  const displayName = [me?.position, me?.full_name].filter(Boolean).join(" ") || "Barangay Official";
+  const displayName = [me?.position, me?.full_name].filter(Boolean).join(" ") || t("official.barangayOfficial");
 
   const stats: { label: string; value: number; icon: IconName; route: string; tint: string }[] = [
-    { label: "Pending requests", value: d.submitted + d.processing, icon: "document-text-outline", route: "/official-requests", tint: "#FFD966" },
-    { label: "New reports", value: d.newReports, icon: "megaphone-outline", route: "/official-reports", tint: "#FFD9A8" },
-    { label: "Residents to approve", value: d.toApprove, icon: "person-add-outline", route: "/approvals", tint: "#FFF1C2" },
-    { label: "Resolved this week", value: d.resolvedWeek, icon: "checkmark-done-outline", route: "/official-reports", tint: "#CDEFD3" },
+    { label: t("official.stats.pending"), value: d.submitted + d.processing, icon: "document-text-outline", route: "/official-requests", tint: "#FFD966" },
+    { label: t("official.stats.newReports"), value: d.newReports, icon: "megaphone-outline", route: "/official-reports", tint: "#FFD9A8" },
+    { label: t("official.stats.toApprove"), value: d.toApprove, icon: "person-add-outline", route: "/approvals", tint: "#FFF1C2" },
+    { label: t("official.stats.resolvedWeek"), value: d.resolvedWeek, icon: "checkmark-done-outline", route: "/official-reports", tint: "#CDEFD3" },
   ];
-
-  // the bell counts everything waiting for an official
-  const bell = d.sos.length + d.submitted + d.newReports + d.toApprove;
 
   return (
     <ScrollView
@@ -293,7 +321,7 @@ export default function OfficialHome() {
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: "#C9A870", fontSize: 13, fontFamily: "REM_REGULAR" }}>{greeting()}</Text>
+              <Text style={{ color: "#C9A870", fontSize: 13, fontFamily: "REM_REGULAR" }}>{greeting(t)}</Text>
               <Text numberOfLines={1} style={{ color: GOLD, fontSize: 22, fontFamily: "REM_BOLD", marginTop: 2 }}>
                 {displayName}
               </Text>
@@ -311,7 +339,7 @@ export default function OfficialHome() {
                 }}
               >
                 <Ionicons name="shield-checkmark" size={12} color={INK} />
-                <Text style={{ color: INK, fontSize: 11, fontFamily: "REM_BOLD" }}>Barangay Official</Text>
+                <Text style={{ color: INK, fontSize: 11, fontFamily: "REM_BOLD" }}>{t("official.barangayOfficial")}</Text>
               </View>
             </View>
 
@@ -363,7 +391,7 @@ export default function OfficialHome() {
               fontFamily: "REM_BOLD",
             }}
           >
-            Couldn't reach the server. Showing saved data.
+            {t("common.offline")}
           </Text>
         )}
 
@@ -374,10 +402,10 @@ export default function OfficialHome() {
                 <Ionicons name="warning" size={20} color="#fff" />
               </View>
               <Text style={{ flex: 1, color: "#7A1F00", fontSize: 15, fontFamily: "REM_BOLD" }}>
-                {d.sos.length} active SOS {d.sos.length === 1 ? "alert" : "alerts"}
+                {t(d.sos.length === 1 ? "official.sosOne" : "official.sosMany", { n: d.sos.length })}
               </Text>
               <Pressable onPress={() => go("/sos-alerts")} hitSlop={8}>
-                <Text style={{ color: "#7A1F00", fontSize: 12, fontFamily: "REM_BOLD" }}>View all</Text>
+                <Text style={{ color: "#7A1F00", fontSize: 12, fontFamily: "REM_BOLD" }}>{t("official.viewAll")}</Text>
               </Pressable>
             </View>
 
@@ -389,14 +417,14 @@ export default function OfficialHome() {
               >
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>
-                    {a.type} · {a.resident_name ?? "Unknown resident"}
+                    {t(`emergencyTypes.${a.type}`, { defaultValue: a.type })} · {a.resident_name ?? t("official.unknownResident")}
                   </Text>
                   <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
-                    {a.location || "Location not shared"} · {timeAgo(a.created_at, now)}
+                    {a.location || t("official.locationNotShared")} · {timeAgo(a.created_at, now, t)}
                   </Text>
                 </View>
                 <View style={{ backgroundColor: RED, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
-                  <Text style={{ color: "#fff", fontSize: 12, fontFamily: "REM_BOLD" }}>Respond</Text>
+                  <Text style={{ color: "#fff", fontSize: 12, fontFamily: "REM_BOLD" }}>{t("official.respond")}</Text>
                 </View>
               </Pressable>
             ))}
@@ -404,11 +432,11 @@ export default function OfficialHome() {
         )}
 
         <View>
-          <SectionTitle>Overview</SectionTitle>
+          <SectionTitle>{t("official.overview")}</SectionTitle>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
             {stats.map((s) => (
               <Pressable
-                key={s.label}
+                key={s.route + s.label}
                 onPress={() => go(s.route)}
                 style={{ width: "47.8%", backgroundColor: "#fff", borderRadius: 24, padding: 14, gap: 10 }}
               >
@@ -425,11 +453,11 @@ export default function OfficialHome() {
         </View>
 
         <View>
-          <SectionTitle>Manage</SectionTitle>
+          <SectionTitle>{t("official.manage")}</SectionTitle>
           <View style={{ gap: 10 }}>
             {ACTIONS.map((a) => (
               <Pressable
-                key={a.label}
+                key={a.key}
                 onPress={() => go(a.route)}
                 style={{ backgroundColor: "#fff", borderRadius: 32, paddingVertical: 10, paddingLeft: 10, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 12 }}
               >
@@ -437,8 +465,12 @@ export default function OfficialHome() {
                   <Ionicons name={a.icon} size={24} color={GOLD} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{a.label}</Text>
-                  <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>{a.sub}</Text>
+                  <Text numberOfLines={1} style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>
+                    {t(`official.actions.${a.key}.label`)}
+                  </Text>
+                  <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
+                    {t(`official.actions.${a.key}.sub`)}
+                  </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={MUTED} />
               </Pressable>
@@ -447,11 +479,11 @@ export default function OfficialHome() {
         </View>
 
         <View>
-          <SectionTitle>Recent activity</SectionTitle>
+          <SectionTitle>{t("official.recentActivity")}</SectionTitle>
           <View style={{ backgroundColor: "#fff", borderRadius: 24, paddingVertical: 4, paddingHorizontal: 14 }}>
             {d.activity.length === 0 ? (
               <Text style={{ color: MUTED, fontSize: 12, textAlign: "center", paddingVertical: 20, fontFamily: "REM_REGULAR" }}>
-                Nothing yet. New requests, reports and sign-ups will show up here.
+                {t("official.noActivity")}
               </Text>
             ) : (
               d.activity.map((a, i) => (
@@ -470,9 +502,9 @@ export default function OfficialHome() {
                     <Ionicons name={a.icon} size={18} color={INK} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: INK, fontSize: 13, fontFamily: "REM_BOLD" }}>{a.text}</Text>
+                    <Text style={{ color: INK, fontSize: 13, fontFamily: "REM_BOLD" }}>{activityText(a, t)}</Text>
                     <Text style={{ color: MUTED, fontSize: 11, marginTop: 1, fontFamily: "REM_REGULAR" }}>
-                      {timeAgo(a.at, now)}
+                      {timeAgo(a.at, now, t)}
                     </Text>
                   </View>
                 </View>

@@ -4,6 +4,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Alert, Image, Pressable, Switch, Text, TextInput, View } from "react-native";
 import AnnouncementCard, { Category, NewsCard, Post } from "../../components/AnnouncementCard";
 import {
@@ -30,7 +31,7 @@ function Input({
   multiline,
 }: {
   value: string;
-  onChangeText: (t: string) => void;
+  onChangeText: (v: string) => void;
   placeholder: string;
   multiline?: boolean;
 }) {
@@ -57,6 +58,7 @@ function Input({
 }
 
 export default function AnnouncementsManage() {
+  const { t } = useTranslation();
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -103,12 +105,12 @@ export default function AnnouncementsManage() {
   };
 
   const failMessage = (e: { code?: string; message: string }) =>
-    e.code ? e.message : "You need internet to do this. Try again once you're online.";
+    e.code ? e.message : t("manage.needInternet");
 
   const pickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow photo access to add a picture.");
+      Alert.alert(t("manage.permTitle"), t("manage.permBody"));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
@@ -124,18 +126,18 @@ export default function AnnouncementsManage() {
       setImageUri(out.uri);
     } catch (e) {
       console.log("pickImage error:", e);
-      Alert.alert("Couldn't read the photo", "Try a different picture.");
+      Alert.alert(t("manage.readFail"), t("manage.readFailBody"));
     }
   };
 
   const publish = async () => {
     if (saving) return;
-    if (!title.trim()) return Alert.alert("Missing info", "Enter a title.");
-    if (!description.trim()) return Alert.alert("Missing info", "Write a description.");
-    if (!imageUri) return Alert.alert("Missing info", "Add a photo for this post.");
-    if (!location.trim()) return Alert.alert("Missing info", "Enter the location.");
+    if (!title.trim()) return Alert.alert(t("manage.missing"), t("manage.enterTitle"));
+    if (!description.trim()) return Alert.alert(t("manage.missing"), t("manage.enterDesc"));
+    if (!imageUri) return Alert.alert(t("manage.missing"), t("manage.enterPhoto"));
+    if (!location.trim()) return Alert.alert(t("manage.missing"), t("manage.enterLocation"));
     if (category === "Event" && (!eventDate.trim() || !eventTime.trim()))
-      return Alert.alert("Missing info", "Enter the event date and time.");
+      return Alert.alert(t("manage.missing"), t("manage.enterDateTime"));
 
     setSaving(true);
 
@@ -146,7 +148,7 @@ export default function AnnouncementsManage() {
     } catch (e: any) {
       console.log("upload error:", e);
       setSaving(false);
-      return Alert.alert("Couldn't upload the photo", e?.message ?? "Check your internet and try again.");
+      return Alert.alert(t("manage.uploadFail"), e?.message ?? t("manage.checkInternet"));
     }
 
     // 2. save the post
@@ -165,7 +167,7 @@ export default function AnnouncementsManage() {
     if (error) {
       // don't leave an orphaned photo behind
       supabase.storage.from("announcements").remove([imagePath]).catch(() => {});
-      return Alert.alert("Couldn't publish", failMessage(error));
+      return Alert.alert(t("manage.publishFail"), failMessage(error));
     }
 
     resetForm();
@@ -174,14 +176,14 @@ export default function AnnouncementsManage() {
   };
 
   const remove = (p: Post) =>
-    Alert.alert("Delete post?", `"${p.title}" will disappear for all residents.`, [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("manage.deleteQ"), t("manage.deleteBody", { title: p.title }), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("manage.delete"),
         style: "destructive",
         onPress: async () => {
           const { error } = await supabase.from("announcements").delete().eq("id", p.id);
-          if (error) return Alert.alert("Couldn't delete", failMessage(error));
+          if (error) return Alert.alert(t("manage.deleteFail"), failMessage(error));
           if (p.image_path) supabase.storage.from("announcements").remove([p.image_path]).catch(() => {});
           refresh();
         },
@@ -197,7 +199,7 @@ export default function AnnouncementsManage() {
     );
 
   return (
-    <Page title="Announcements" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+    <Page title={t("manage.title")} variant="official" refreshing={refreshing} onRefresh={onRefresh}>
       {!showForm ? (
         <Pressable
           onPress={() => setShowForm(true)}
@@ -212,20 +214,20 @@ export default function AnnouncementsManage() {
           }}
         >
           <Ionicons name="add-circle-outline" size={22} color={GOLD} />
-          <Text style={{ color: GOLD, fontSize: 15, fontFamily: "REM_BOLD" }}>New post</Text>
+          <Text style={{ color: GOLD, fontSize: 15, fontFamily: "REM_BOLD" }}>{t("manage.newPost")}</Text>
         </Pressable>
       ) : (
         <Card style={{ gap: 12 }}>
-          <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD" }}>New post</Text>
+          <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD" }}>{t("manage.newPost")}</Text>
 
           <FilterTabs options={CATEGORIES} value={category} onChange={setCategory} />
 
-          <Input value={title} onChangeText={setTitle} placeholder="Title" />
-          <Input value={description} onChangeText={setDescription} placeholder="Description" multiline />
+          <Input value={title} onChangeText={setTitle} placeholder={t("manage.titlePh")} />
+          <Input value={description} onChangeText={setDescription} placeholder={t("manage.descPh")} multiline />
           <Input
             value={location}
             onChangeText={setLocation}
-            placeholder="Location (e.g. Barangay hall)"
+            placeholder={t("manage.locationPh")}
           />
 
           {/* Photo (required) */}
@@ -270,7 +272,7 @@ export default function AnnouncementsManage() {
             >
               <Ionicons name="image-outline" size={28} color={MUTED} />
               <Text style={{ color: INK, fontSize: 13, fontFamily: "REM_BOLD" }}>
-                Add a photo <Text style={{ color: "#C2410C" }}>*</Text>
+                {t("manage.addPhoto")} <Text style={{ color: "#C2410C" }}>*</Text>
               </Text>
             </Pressable>
           )}
@@ -278,19 +280,19 @@ export default function AnnouncementsManage() {
           {category === "Event" && (
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Input value={eventDate} onChangeText={setEventDate} placeholder="Date (Oct 12)" />
+                <Input value={eventDate} onChangeText={setEventDate} placeholder={t("manage.datePh")} />
               </View>
               <View style={{ flex: 1 }}>
-                <Input value={eventTime} onChangeText={setEventTime} placeholder="Time (2:00 PM)" />
+                <Input value={eventTime} onChangeText={setEventTime} placeholder={t("manage.timePh")} />
               </View>
             </View>
           )}
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>Mark as urgent</Text>
+              <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{t("manage.urgent")}</Text>
               <Text style={{ color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
-                Pins it to the top of residents' list
+                {t("manage.urgentSub")}
               </Text>
             </View>
             <Switch
@@ -303,7 +305,7 @@ export default function AnnouncementsManage() {
 
           <View style={{ flexDirection: "row", gap: 10 }}>
             <ActionButton
-              label="Cancel"
+              label={t("common.cancel")}
               tone="ghost"
               disabled={saving}
               onPress={() => {
@@ -312,7 +314,7 @@ export default function AnnouncementsManage() {
               }}
             />
             <ActionButton
-              label={saving ? "Publishing..." : "Publish"}
+              label={saving ? t("manage.publishing") : t("manage.publish")}
               icon="send-outline"
               disabled={saving}
               onPress={publish}
@@ -333,26 +335,26 @@ export default function AnnouncementsManage() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. Showing saved data. Posting needs internet.
+          {t("manage.offline")}
         </Text>
       )}
 
       <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD", marginLeft: 4 }}>
-        Posted ({posts.length})
+        {t("manage.posted", { n: posts.length })}
       </Text>
 
       {loading ? (
-        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : posts.length === 0 ? (
         <EmptyState
           icon="megaphone-outline"
-          title="No posts yet"
-          sub="Residents will see your posts in their announcements."
+          title={t("manage.emptyTitle")}
+          sub={t("manage.emptySub")}
         />
       ) : (
         posts.map((p) =>
           p.category === "Event" ? (
-            <AnnouncementCard key={p.id} post={p} onDelete={remove} compact/>
+            <AnnouncementCard key={p.id} post={p} onDelete={remove} compact />
           ) : (
             <NewsCard key={p.id} post={p} onDelete={remove} fullWidth />
           )

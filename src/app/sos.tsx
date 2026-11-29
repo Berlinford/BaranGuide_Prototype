@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
@@ -34,6 +35,7 @@ const HOTLINES = [
   { label: "Fire", number: "09000000001", icon: "flame-outline" },
 ] as const;
 
+// the English labels are what gets saved in the database; the screen shows translations
 const EMERGENCY_TYPES = [
   { label: "Medical", icon: "medkit-outline" },
   { label: "Fire", icon: "flame-outline" },
@@ -47,6 +49,7 @@ type Coords = { latitude: number; longitude: number } | null;
 
 export default function SOS() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [count, setCount] = useState(COUNTDOWN);
@@ -160,10 +163,7 @@ export default function SOS() {
     if (error) {
       progress.setValue(0);
       setPhase("idle");
-      Alert.alert(
-        "Couldn't send the alert",
-        `${error.message}\n\nCall 911 or the barangay hotline now.`
-      );
+      Alert.alert(t("sos.sendFailTitle"), `${error.message}\n\n${t("sos.sendFailBody")}`);
       return;
     }
 
@@ -189,7 +189,7 @@ export default function SOS() {
 
   const callNumber = (number: string) => {
     Linking.openURL(`tel:${number}`).catch(() =>
-      Alert.alert("Can't place call", "Your device couldn't open the phone app.")
+      Alert.alert(t("sos.cantCall"), t("sos.cantCallBody"))
     );
   };
 
@@ -266,16 +266,16 @@ export default function SOS() {
               />
             </View>
             <Text style={{ color: INK, fontSize: 22, fontFamily: "REM_BOLD" }}>
-              {queued ? "Saved, not sent yet" : "Alert sent"}
+              {queued ? t("sos.savedNotSent") : t("sos.alertSent")}
             </Text>
             <Text style={{ color: MUTED, fontSize: 13, textAlign: "center", fontFamily: "REM_REGULAR" }}>
-              {queued
-                ? "You have no internet right now. The alert will go out automatically once you're connected, but don't wait. Call for help now."
-                : "The barangay has your location and will respond. Stay where you are if it's safe."}
+              {queued ? t("sos.queuedText") : t("sos.sentText")}
             </Text>
             {!queued && refNo ? (
               <View style={{ backgroundColor: "#fff", borderRadius: 24, paddingHorizontal: 18, paddingVertical: 10 }}>
-                <Text style={{ color: INK, fontSize: 13, fontFamily: "REM_BOLD" }}>Reference: {refNo}</Text>
+                <Text style={{ color: INK, fontSize: 13, fontFamily: "REM_BOLD" }}>
+                  {t("sos.reference", { ref: refNo })}
+                </Text>
               </View>
             ) : null}
 
@@ -294,7 +294,7 @@ export default function SOS() {
               }}
             >
               <Ionicons name="call" size={20} color="#fff" />
-              <Text style={{ color: "#fff", fontSize: 16, fontFamily: "REM_BOLD" }}>Call 911 now</Text>
+              <Text style={{ color: "#fff", fontSize: 16, fontFamily: "REM_BOLD" }}>{t("sos.call911")}</Text>
             </Pressable>
 
             {queued && (
@@ -312,7 +312,7 @@ export default function SOS() {
                 }}
               >
                 <Ionicons name="home-outline" size={18} color="#FFD966" />
-                <Text style={{ color: "#FFD966", fontSize: 14, fontFamily: "REM_BOLD" }}>Call the barangay</Text>
+                <Text style={{ color: "#FFD966", fontSize: 14, fontFamily: "REM_BOLD" }}>{t("sos.callBarangay")}</Text>
               </Pressable>
             )}
 
@@ -320,7 +320,7 @@ export default function SOS() {
               onPress={reset}
               style={{ alignSelf: "stretch", backgroundColor: "#fff", borderRadius: 32, paddingVertical: 14, alignItems: "center" }}
             >
-              <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>Done</Text>
+              <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{t("sos.done")}</Text>
             </Pressable>
           </View>
         ) : (
@@ -328,16 +328,16 @@ export default function SOS() {
             {/* Emergency type */}
             <View>
               <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD", marginBottom: 6, marginLeft: 6 }}>
-                What kind of emergency?
+                {t("sos.kindOfEmergency")}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {EMERGENCY_TYPES.map((t) => {
-                  const active = type === t.label;
+                {EMERGENCY_TYPES.map((et) => {
+                  const active = type === et.label;
                   return (
                     <Pressable
-                      key={t.label}
+                      key={et.label}
                       disabled={busy}
-                      onPress={() => setType(t.label)}
+                      onPress={() => setType(et.label)}
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
@@ -348,9 +348,9 @@ export default function SOS() {
                         backgroundColor: active ? "#FF9A4D" : "#fff",
                       }}
                     >
-                      <Ionicons name={t.icon as any} size={16} color={INK} />
+                      <Ionicons name={et.icon as any} size={16} color={INK} />
                       <Text style={{ color: INK, fontSize: 12, fontFamily: active ? "REM_BOLD" : "REM_REGULAR" }}>
-                        {t.label}
+                        {t(`emergencyTypes.${et.label}`, { defaultValue: et.label })}
                       </Text>
                     </Pressable>
                   );
@@ -388,13 +388,13 @@ export default function SOS() {
                     <>
                       <ActivityIndicator size="large" color="#fff" />
                       <Text style={{ color: "#FFD966", fontSize: 14, fontFamily: "REM_BOLD", marginTop: 8 }}>
-                        Sending...
+                        {t("sos.sending")}
                       </Text>
                     </>
                   ) : (
                     <>
                       <Text style={{ color: "#fff", fontSize: 54, fontFamily: "REM_BOLD" }}>{Math.max(count, 0)}</Text>
-                      <Text style={{ color: "#FFD966", fontSize: 14, fontFamily: "REM_BOLD" }}>Tap to cancel</Text>
+                      <Text style={{ color: "#FFD966", fontSize: 14, fontFamily: "REM_BOLD" }}>{t("sos.tapToCancel")}</Text>
                     </>
                   )}
                 </Pressable>
@@ -417,17 +417,17 @@ export default function SOS() {
                   }}
                 >
                   <Text style={{ color: "#fff", fontSize: 44, fontFamily: "REM_BOLD" }}>SOS</Text>
-                  <Text style={{ color: "#FFE3DF", fontSize: 12, fontFamily: "REM_REGULAR" }}>Press and hold</Text>
+                  <Text style={{ color: "#FFE3DF", fontSize: 12, fontFamily: "REM_REGULAR" }}>{t("sos.pressHold")}</Text>
                 </Pressable>
               )}
             </View>
 
             <Text style={{ color: MUTED, fontSize: 12, textAlign: "center", fontFamily: "REM_REGULAR", marginTop: -8 }}>
               {phase === "countdown"
-                ? "Sending your alert. Tap the button to stop it."
+                ? t("sos.hintCountdown")
                 : phase === "sending"
-                ? "Sending your alert..."
-                : `Hold for 1.5 seconds. You'll get ${COUNTDOWN} seconds to cancel before it's sent.`}
+                ? t("sos.hintSending")
+                : t("sos.hintIdle", { sec: COUNTDOWN })}
             </Text>
 
             {/* Location */}
@@ -461,14 +461,18 @@ export default function SOS() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>
-                  {locStatus === "ok" ? "Location ready" : locStatus === "loading" ? "Finding your location..." : "Location unavailable"}
+                  {locStatus === "ok"
+                    ? t("sos.locReady")
+                    : locStatus === "loading"
+                    ? t("sos.locFinding")
+                    : t("sos.locUnavailable")}
                 </Text>
                 <Text numberOfLines={2} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
                   {locStatus === "ok"
-                    ? address || "Using GPS coordinates"
+                    ? address || t("sos.locUsingGps")
                     : locStatus === "denied"
-                    ? "Turn on location access, or type your address below."
-                    : "This only takes a few seconds."}
+                    ? t("sos.locDenied")
+                    : t("sos.locWait")}
                 </Text>
               </View>
             </View>
@@ -480,7 +484,7 @@ export default function SOS() {
                 <TextInput
                   value={address}
                   onChangeText={setAddress}
-                  placeholder="Street, purok / zone"
+                  placeholder={t("sos.addressPh")}
                   placeholderTextColor={PLACEHOLDER}
                   style={{ flex: 1, minHeight: 48, color: INK, fontSize: 14, fontFamily: "REM_REGULAR" }}
                 />
@@ -493,7 +497,7 @@ export default function SOS() {
               <TextInput
                 value={note}
                 onChangeText={setNote}
-                placeholder="Add a short note (optional)"
+                placeholder={t("sos.notePh")}
                 placeholderTextColor={PLACEHOLDER}
                 multiline
                 editable={phase === "idle"}
@@ -505,7 +509,7 @@ export default function SOS() {
             {/* Quick dial */}
             <View>
               <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD", marginBottom: 8, marginLeft: 6 }}>
-                Call directly
+                {t("sos.callDirectly")}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
                 {HOTLINES.map((h) => (
@@ -538,7 +542,7 @@ export default function SOS() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={1} style={{ color: INK, fontSize: 13, fontFamily: "REM_BOLD" }}>
-                        {h.label}
+                        {t(`hotlines.${h.label}`, { defaultValue: h.label })}
                       </Text>
                       <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
                         {h.number}

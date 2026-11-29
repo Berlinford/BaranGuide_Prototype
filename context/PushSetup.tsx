@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
@@ -5,36 +6,39 @@ import { Alert, Linking } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { registerForPush } from "../lib/push";
 
+const ASKED_KEY = "push_denied_prompted";
+
 export default function PushSetup() {
-  Alert.alert("build check", "PushSetup mounted v2"); 
   const router = useRouter();
   const { role, userId, loading } = useAuth();
   const last = Notifications.useLastNotificationResponse();
   const handled = useRef<string | null>(null);
 
-   Alert.alert("push", "loading=" + loading + " role=" + role + " user=" + userId);
-
-  // officials register this phone for SOS alerts
-    // every logged-in user registers this phone
+  // register this phone for notifications (quietly)
   useEffect(() => {
     if (loading || !role || !userId) return;
-    registerForPush().then((r) => {
-      if (r === "denied") {
+
+    registerForPush()
+      .then(async (r) => {
+        if (r !== "denied") return;
+
+        // remind the user only once, not on every app start
+        if (await AsyncStorage.getItem(ASKED_KEY)) return;
+        await AsyncStorage.setItem(ASKED_KEY, "1");
+
         Alert.alert(
           "Turn on notifications",
-          role === "official"
-            ? "Without notifications, you won't be alerted when a resident sends an SOS."
-            : "Without notifications, you won't be told when your requests or reports are updated.",
+          "Without notifications, you won't be told when your requests or reports are updated.",
           [
             { text: "Later", style: "cancel" },
             { text: "Open settings", onPress: () => Linking.openSettings() },
           ]
         );
-      }
-    });
+      })
+      .catch(() => {});
   }, [loading, role, userId]);
 
-  // tapping a notification opens its screen (also works when the app was closed)
+  // tapping a notification opens its screen
   useEffect(() => {
     if (!last || loading || !role) return;
     const id = last.notification.request.identifier;

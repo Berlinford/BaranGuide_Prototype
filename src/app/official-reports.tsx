@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Alert, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import {
   ActionButton,
@@ -89,6 +90,7 @@ function PhotoStrip({ paths }: { paths: string[] }) {
 }
 
 export default function OfficialReports() {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>("All");
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({}); // notes being typed
@@ -160,11 +162,11 @@ export default function OfficialReports() {
     setBusyId(null);
 
     if (error) {
-      Alert.alert("Couldn't update", error.message);
+      Alert.alert(t("officialReports.updateFail"), error.message);
       return;
     }
     if (!rows || rows.length === 0) {
-      Alert.alert("Not allowed", "Your account can't update reports.");
+      Alert.alert(t("officialReports.notAllowed"), t("officialReports.notAllowedBody"));
       return;
     }
 
@@ -177,7 +179,7 @@ export default function OfficialReports() {
   }
 
   return (
-    <Page title="Incident Reports" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+    <Page title={t("officialReports.title")} variant="official" refreshing={refreshing} onRefresh={onRefresh}>
       <FilterTabs options={FILTERS} value={filter} onChange={setFilter} counts={counts} />
 
       {offline && (
@@ -192,14 +194,18 @@ export default function OfficialReports() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. Showing saved data. Updating needs internet.
+          {t("officialReports.offline")}
         </Text>
       )}
 
       {loading ? (
-        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : shown.length === 0 ? (
-        <EmptyState icon="shield-checkmark-outline" title="No reports here" sub="Try a different filter." />
+        <EmptyState
+          icon="shield-checkmark-outline"
+          title={t("officialReports.emptyTitle")}
+          sub={t("officialReports.emptySub")}
+        />
       ) : (
         shown.map((r) => {
           const open = openId === r.id;
@@ -226,7 +232,7 @@ export default function OfficialReports() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <Ionicons name={INCIDENT_ICONS[r.type] ?? "alert-circle-outline"} size={22} color={INK} />
                   <Text numberOfLines={1} style={{ flex: 1, color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>
-                    {r.type}
+                    {t(`incidentTypes.${r.type}`, { defaultValue: r.type })}
                   </Text>
                   <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={MUTED} />
                 </View>
@@ -240,7 +246,7 @@ export default function OfficialReports() {
 
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <StatusChip status={r.status} />
-                  <Chip label={r.urgency} bg={urg.bg} text={urg.text} />
+                  <Chip label={t(`urgency.${r.urgency}`, { defaultValue: r.urgency })} bg={urg.bg} text={urg.text} />
                   <Text style={{ marginLeft: "auto", color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
                     {date}
                   </Text>
@@ -255,7 +261,9 @@ export default function OfficialReports() {
                     <View style={{ gap: 6 }}>
                       {whenLine ? <DetailRow icon="time-outline" text={whenLine} /> : null}
                       {r.landmark ? <DetailRow icon="navigate-outline" text={r.landmark} /> : null}
-                      {r.involved ? <DetailRow icon="people-outline" text={`Involved: ${r.involved}`} /> : null}
+                      {r.involved ? (
+                        <DetailRow icon="people-outline" text={t("officialReports.involved", { names: r.involved })} />
+                      ) : null}
                     </View>
 
                     {r.photo_paths.length > 0 && <PhotoStrip paths={r.photo_paths} />}
@@ -263,18 +271,18 @@ export default function OfficialReports() {
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                       <Ionicons name="person-outline" size={14} color={MUTED} />
                       <Text style={{ color: MUTED, fontSize: 11, fontFamily: "REM_BOLD" }}>
-                        {r.reporter_name ?? "Anonymous reporter"} · {r.ref}
+                        {r.reporter_name ?? t("officialReports.anonymous")} · {r.ref}
                       </Text>
                     </View>
 
                     <View>
                       <Text style={{ color: INK, fontSize: 12, fontFamily: "REM_BOLD", marginBottom: 6 }}>
-                        Response note (the resident can see this)
+                        {t("officialReports.noteLabel")}
                       </Text>
                       <TextInput
                         value={noteValue}
-                        onChangeText={(t) => setDrafts((d) => ({ ...d, [r.id]: t }))}
-                        placeholder="e.g. Tanod dispatched to the area"
+                        onChangeText={(v) => setDrafts((d) => ({ ...d, [r.id]: v }))}
+                        placeholder={t("officialReports.notePh")}
                         placeholderTextColor={PLACEHOLDER}
                         multiline
                         textAlignVertical="top"
@@ -293,7 +301,7 @@ export default function OfficialReports() {
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
                       {r.status === "Received" && (
                         <ActionButton
-                          label="Start working"
+                          label={t("officialReports.start")}
                           icon="play-outline"
                           disabled={busy}
                           onPress={() => save(r, "In progress")}
@@ -301,7 +309,7 @@ export default function OfficialReports() {
                       )}
                       {r.status === "In progress" && (
                         <ActionButton
-                          label="Mark resolved"
+                          label={t("officialReports.resolve")}
                           icon="checkmark-done-outline"
                           tone="success"
                           disabled={busy}
@@ -310,7 +318,7 @@ export default function OfficialReports() {
                       )}
                       {r.status === "Resolved" && (
                         <ActionButton
-                          label="Reopen"
+                          label={t("officialReports.reopen")}
                           icon="refresh-outline"
                           tone="ghost"
                           disabled={busy}
@@ -319,7 +327,7 @@ export default function OfficialReports() {
                       )}
                       {dirty && (
                         <ActionButton
-                          label="Save note"
+                          label={t("officialReports.saveNote")}
                           icon="save-outline"
                           tone="ghost"
                           disabled={busy}
@@ -328,7 +336,7 @@ export default function OfficialReports() {
                       )}
                       {r.contact && (
                         <ActionButton
-                          label="Call reporter"
+                          label={t("officialReports.call")}
                           icon="call-outline"
                           tone="dark"
                           onPress={() => Linking.openURL(`tel:${r.contact}`)}

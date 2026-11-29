@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { supabase } from "../../lib/supabase";
 
@@ -16,6 +17,7 @@ type Pending = {
 
 export default function Approvals() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [items, setItems] = useState<Pending[]>([]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -30,7 +32,7 @@ export default function Approvals() {
       .eq("requested_role", "resident")
       .order("created_at", { ascending: true });
     if (error) {
-      Alert.alert("Couldn't load", error.message);
+      Alert.alert(t("approvals.loadFail"), error.message);
       setLoading(false);
       return;
     }
@@ -50,18 +52,18 @@ export default function Approvals() {
 
   const review = (p: Pending, decision: "approved" | "rejected") => {
     Alert.alert(
-      decision === "approved" ? "Approve resident?" : "Reject resident?",
+      decision === "approved" ? t("approvals.approveQ") : t("approvals.rejectQ"),
       p.full_name ?? "",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: decision === "approved" ? "Approve" : "Reject",
+          text: decision === "approved" ? t("approvals.approve") : t("approvals.reject"),
           style: decision === "approved" ? "default" : "destructive",
           onPress: async () => {
             setBusy(p.id);
             const { error } = await supabase.rpc("review_resident", { target: p.id, decision });
             setBusy(null);
-            if (error) return Alert.alert("Failed", error.message);
+            if (error) return Alert.alert(t("approvals.failed"), error.message);
             setItems((list) => list.filter((x) => x.id !== p.id));
           },
         },
@@ -77,7 +79,7 @@ export default function Approvals() {
           <Pressable onPress={() => router.navigate("/official-home" as any)} hitSlop={12} style={{ marginRight: 12 }}>
             <Ionicons name="chevron-back" size={28} color={INK} />
           </Pressable>
-          <Text style={{ color: INK, fontSize: 20, fontFamily: "REM_BOLD" }}>Resident approvals</Text>
+          <Text style={{ color: INK, fontSize: 20, fontFamily: "REM_BOLD" }}>{t("approvals.title")}</Text>
         </View>
       </LinearGradient>
 
@@ -85,7 +87,7 @@ export default function Approvals() {
         {loading ? (
           <ActivityIndicator color={INK} />
         ) : items.length === 0 ? (
-          <Text style={{ color: MUTED, textAlign: "center", fontFamily: "REM_REGULAR" }}>No pending registrations.</Text>
+          <Text style={{ color: MUTED, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("approvals.none")}</Text>
         ) : (
           items.map((p) => (
             <View key={p.id} style={{ backgroundColor: "#fff", borderRadius: 24, padding: 14, gap: 6 }}>
@@ -102,11 +104,11 @@ export default function Approvals() {
               <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
                 <Pressable disabled={busy === p.id} onPress={() => review(p, "rejected")}
                   style={{ flex: 1, backgroundColor: "#FDE2E0", borderRadius: 24, paddingVertical: 12, alignItems: "center" }}>
-                  <Text style={{ color: "#D92D20", fontFamily: "REM_BOLD" }}>Reject</Text>
+                  <Text style={{ color: "#D92D20", fontFamily: "REM_BOLD" }}>{t("approvals.reject")}</Text>
                 </Pressable>
                 <Pressable disabled={busy === p.id} onPress={() => review(p, "approved")}
                   style={{ flex: 1, backgroundColor: "#CDEFD3", borderRadius: 24, paddingVertical: 12, alignItems: "center" }}>
-                  <Text style={{ color: "#14532D", fontFamily: "REM_BOLD" }}>Approve</Text>
+                  <Text style={{ color: "#14532D", fontFamily: "REM_BOLD" }}>{t("approvals.approve")}</Text>
                 </Pressable>
               </View>
             </View>

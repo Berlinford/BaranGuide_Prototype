@@ -2,9 +2,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Image, ImageSourcePropType, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import AnnouncementCard, { NewsCard, Post } from "../../components/AnnouncementCard";
 import { useAuth } from "../../context/AuthContext";
+import { setLanguage } from "../../lib/i18n";
 import { useUnreadCount } from "../../lib/notifications";
 import { useCached } from "../../lib/offline";
 import { supabase } from "../../lib/supabase";
@@ -19,15 +21,9 @@ type ActiveRequest = { id: string; ref: string; doc_type: string; status: string
 
 const PROGRESS: Record<string, string> = { Submitted: "33%", Processing: "66%", Ready: "100%" };
 
-const STATUS_TEXT: Record<string, string> = {
-  Submitted: "Waiting for barangay staff",
-  Processing: "Being processed",
-  Ready: "Ready for pickup",
-  Rejected: "Not approved. Please contact the barangay office.",
-};
-
 /** Tracks the resident's most recent document request, whatever its status. */
 function ActiveRequestCard({ r, onPress }: { r: NonNullable<ActiveRequest>; onPress: () => void }) {
+  const { t } = useTranslation();
   const ready = r.status === "Ready";
   const rejected = r.status === "Rejected";
   const finished = ready || rejected;
@@ -44,7 +40,7 @@ function ActiveRequestCard({ r, onPress }: { r: NonNullable<ActiveRequest>; onPr
 
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={{ color: "#3B2300", fontSize: 15, fontFamily: "REM_BOLD" }}>
-          {finished ? "Your Latest Request" : "Your Active Request"}
+          {finished ? t("home.latestRequest") : t("home.activeRequest")}
         </Text>
         <View
           style={{
@@ -59,13 +55,17 @@ function ActiveRequestCard({ r, onPress }: { r: NonNullable<ActiveRequest>; onPr
         >
           {ready ? <Ionicons name="checkmark-circle" size={13} color={color} /> : null}
           {rejected ? <Ionicons name="close-circle" size={13} color={color} /> : null}
-          <Text style={{ color, fontSize: 11, fontFamily: "REM_BOLD" }}>{r.status}</Text>
+          <Text style={{ color, fontSize: 11, fontFamily: "REM_BOLD" }}>
+            {t(`status.${r.status}`, { defaultValue: r.status })}
+          </Text>
         </View>
       </View>
 
-      <Text style={{ color: "#3B2300", fontSize: 15, fontFamily: "REM_BOLD", marginTop: 10 }}>{r.doc_type}</Text>
+      <Text style={{ color: "#3B2300", fontSize: 15, fontFamily: "REM_BOLD", marginTop: 10 }}>
+        {t(`docTypes.${r.doc_type}`, { defaultValue: r.doc_type })}
+      </Text>
       <Text style={{ color, fontSize: 11, fontFamily: "REM_REGULAR", maxWidth: "70%" }}>
-        {r.ref} · {STATUS_TEXT[r.status] ?? r.status}
+        {r.ref} · {t(`statusText.${r.status}`, { defaultValue: r.status })}
       </Text>
 
       {!rejected && (
@@ -106,7 +106,7 @@ function Gradient({ children, style }: any) {
   );
 }
 
-/** ENG / FIL pill. Only switches the highlighted side for now. */
+/** ENG / FIL pill. Sets the app language. */
 function LangToggle({ value, onChange }: { value: "ENG" | "FIL"; onChange: (v: "ENG" | "FIL") => void }) {
   return (
     <View
@@ -151,7 +151,11 @@ function HeaderArt() {
           backgroundColor: "rgba(255,255,255,0.55)",
         }}
       />
-      <Ionicons name="business" size={130} color="#E8912A" style={{ position: "absolute", right: -8, bottom: -12 }} />
+      <Image
+        source={require("@/assets/images/Baranguide.png")}
+        resizeMode="contain"
+        style={{ position: "absolute", right: -50, bottom: -95, width: 250, height: 320 }}
+      />
     </>
   );
 }
@@ -159,17 +163,21 @@ function HeaderArt() {
 /** Big tappable tile with an oversized icon cropped at the corner. */
 function ActionCard({
   title,
-  icon,
+  image,
   onPress,
 }: {
   title: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  image: ImageSourcePropType;
   onPress: () => void;
 }) {
   return (
     <Pressable style={{ flex: 1 }} onPress={onPress}>
       <Gradient style={{ borderRadius: 24, padding: 16, height: 100, justifyContent: "flex-end", overflow: "hidden" }}>
-        <Ionicons name={icon} size={92} color="#3B2300" style={{ position: "absolute", right: -10, top: 4 }} />
+        <Image
+          source={image}
+          resizeMode="contain"
+          style={{ position: "absolute", right: -6, top: 4, width: 92, height: 92 }}
+        />
         <Text style={{ color: "#3B2300", fontSize: 15, fontFamily: "REM_BOLD", maxWidth: "62%" }}>{title}</Text>
       </Gradient>
     </Pressable>
@@ -178,11 +186,11 @@ function ActionCard({
 
 export default function Home() {
   const router = useRouter();
+  const { t, i18n } = useTranslation();
   const { userId } = useAuth();
   const unread = useUnreadCount(userId);
   const [showEvents, setShowEvents] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [lang, setLang] = useState<"ENG" | "FIL">("ENG");
 
   const posts = useCached<Post[]>("announcements", async () => {
     const { data, error } = await supabase
@@ -261,14 +269,7 @@ export default function Home() {
     .slice(0, 10);
   const events = all.filter((p) => p.category === "Event" && p.event_date);
 
-  const fullName = profile.data?.full_name?.trim() || "Resident";
-  const initials =
-    fullName
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((s) => s[0]?.toUpperCase())
-      .join("") || "?";
+  const fullName = profile.data?.full_name?.trim() || t("home.resident");
 
   const active = request.data;
 
@@ -344,9 +345,12 @@ export default function Home() {
             )}
           </Pressable>
 
-          <LangToggle value={lang} onChange={setLang} />
+          <LangToggle
+            value={i18n.language === "fil" ? "FIL" : "ENG"}
+            onChange={(v) => setLanguage(v === "FIL" ? "fil" : "en")}
+          />
 
-          <Text style={[R, { color: "#3B2300", fontSize: 15, marginTop: 14 }]}>Welcome</Text>
+          <Text style={[R, { color: "#3B2300", fontSize: 15, marginTop: 14 }]}>{t("home.welcome")}</Text>
           <Text style={[B, { color: "#3B2300", fontSize: 28, maxWidth: "62%" }]} numberOfLines={1}>
             {fullName}!
           </Text>
@@ -359,8 +363,16 @@ export default function Home() {
       {/* ---------- ACTIONS ---------- */}
       <View className="px-4 mt-4" style={{ gap: 12 }}>
         <View className="flex-row" style={{ gap: 12 }}>
-          <ActionCard title={"Document\nRequest"} icon="document-text" onPress={() => router.push("/document-request")} />
-          <ActionCard title={"Report\nIncident"} icon="megaphone" onPress={() => router.push("/report-incident")} />
+          <ActionCard
+            title={t("home.documentRequest")}
+            image={require("@/assets/images/request.png")}
+            onPress={() => router.push("/document-request")}
+          />
+          <ActionCard
+            title={t("home.reportIncident")}
+            image={require("@/assets/images/report.png")}
+            onPress={() => router.push("/report-incident")}
+          />
         </View>
 
         <Pressable onPress={() => router.push("/sos")}>
@@ -384,16 +396,16 @@ export default function Home() {
             >
               SOS
             </Text>
-            <Text style={[B, { color: "#fff", fontSize: 15 }]}>{"Emergency\nSOS"}</Text>
+            <Text style={[B, { color: "#fff", fontSize: 15 }]}>{t("home.emergencySos")}</Text>
           </LinearGradient>
         </Pressable>
 
         {active && <ActiveRequestCard r={active} onPress={() => router.navigate("/requests")} />}
 
         <View className="flex-row justify-between items-center mt-2" style={{ paddingBottom: 4 }}>
-          <Text className="text-ink text-base" style={B}>Announcements</Text>
+          <Text className="text-ink text-base" style={B}>{t("home.announcements")}</Text>
           <Pressable onPress={() => router.push("/announcements")}>
-            <Text className="text-orange-700 text-sm" style={B}>See all</Text>
+            <Text className="text-orange-700 text-sm" style={B}>{t("home.seeAll")}</Text>
           </Pressable>
         </View>
       </View>
@@ -417,15 +429,15 @@ export default function Home() {
               <Pressable onPress={() => setShowEvents(false)} style={{ width: 40 }}>
                 <Ionicons name="chevron-back" size={28} color="#3B2300" />
               </Pressable>
-              <Text className="text-ink text-lg flex-1 text-center" style={B}>Upcoming Events</Text>
+              <Text className="text-ink text-lg flex-1 text-center" style={B}>{t("home.upcomingEvents")}</Text>
               <View style={{ width: 40 }} />
             </View>
 
             <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
               {events.length === 0 ? (
-                <Text className="text-ink text-center" style={R}>No upcoming events.</Text>
+                <Text className="text-ink text-center" style={R}>{t("home.noEvents")}</Text>
               ) : (
-                events.map((e) => <AnnouncementCard key={e.id} post={e} compact/>)
+                events.map((e) => <AnnouncementCard key={e.id} post={e} compact />)
               )}
             </ScrollView>
           </View>
@@ -446,14 +458,14 @@ export default function Home() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. Showing saved data.
+          {t("home.offline")}
         </Text>
       )}
 
       {posts.loading ? (
-        <Text className="text-ink text-center" style={R}>Loading...</Text>
+        <Text className="text-ink text-center" style={R}>{t("home.loading")}</Text>
       ) : news.length === 0 ? (
-        <Text className="text-ink text-center text-xs" style={R}>No announcements yet.</Text>
+        <Text className="text-ink text-center text-xs" style={R}>{t("home.noAnnouncements")}</Text>
       ) : (
         <ScrollView
           horizontal
@@ -468,16 +480,17 @@ export default function Home() {
 
       <View className="px-4 mt-4" style={{ gap: 8 }}>
         <View className="flex-row justify-between items-center">
-          <Text className="text-ink text-base" style={B}>Upcoming Events</Text>
+          <Text className="text-ink text-base" style={B}>{t("home.upcomingEvents")}</Text>
           <Pressable onPress={() => setShowEvents(true)}>
-            <Text className="text-orange-700 text-sm" style={B}>See all</Text>
+            <Text className="text-orange-700 text-sm" style={B}>{t("home.seeAll")}</Text>
           </Pressable>
         </View>
 
         {events.length === 0 ? (
-          <Text className="text-ink text-xs" style={R}>No upcoming events.</Text>
+          <Text className="text-ink text-xs" style={R}>{t("home.noEvents")}</Text>
         ) : (
-          events.slice(0, 3).map((e) => <AnnouncementCard key={e.id} post={e} compact />)        )}
+          events.slice(0, 3).map((e) => <AnnouncementCard key={e.id} post={e} compact />)
+        )}
       </View>
     </ScrollView>
   );

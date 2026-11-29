@@ -6,6 +6,7 @@ import { ComponentProps, useEffect } from "react";
 import { ColorValue, StyleSheet } from "react-native";
 import { AuthProvider, useAuth } from "../../context/AuthContext";
 import PushSetup from "../../context/PushSetup";
+import "../../lib/i18n";
 import { startSync } from "../../lib/offline";
 
 import "./global.css";

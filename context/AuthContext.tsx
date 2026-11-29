@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState } from "react";
+import { unregisterPush } from "../lib/push";
 import { supabase } from "../lib/supabase";
 
 export type Role = "resident" | "official";
@@ -66,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    await unregisterPush();
     setSnap(null);
     const keys = (await AsyncStorage.getAllKeys()).filter(
       (k) => k === KEY || k.startsWith("cache:") || k === "queue"

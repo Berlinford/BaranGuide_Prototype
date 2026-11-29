@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Alert, Text, View } from "react-native";
 import {
   ActionButton,
@@ -34,6 +35,7 @@ type Item = {
 };
 
 export default function OfficialRequests() {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>("All");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -67,8 +69,8 @@ export default function OfficialRequests() {
     setBusyId(null);
     if (error) {
       Alert.alert(
-        "Couldn't update",
-        error.code ? error.message : "You need internet to change a request's status."
+        t("officialRequests.updateFail"),
+        error.code ? error.message : t("officialRequests.needInternet")
       );
       return;
     }
@@ -86,7 +88,7 @@ export default function OfficialRequests() {
   };
 
   return (
-    <Page title="Document Requests" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+    <Page title={t("officialRequests.title")} variant="official" refreshing={refreshing} onRefresh={onRefresh}>
       <FilterTabs options={FILTERS} value={filter} onChange={setFilter} counts={counts} />
 
       {offline && (
@@ -101,17 +103,21 @@ export default function OfficialRequests() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. Showing saved data.
+          {t("common.offline")}
         </Text>
       )}
 
       {loading ? (
-        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : shown.length === 0 ? (
         <EmptyState
           icon="document-text-outline"
-          title="No requests here"
-          sub={filter === "All" ? "Resident requests will appear here." : `Nothing marked ${filter}.`}
+          title={t("officialRequests.emptyTitle")}
+          sub={
+            filter === "All"
+              ? t("officialRequests.emptyAll")
+              : t("officialRequests.nothingMarked", { status: t(`status.${filter}`, { defaultValue: filter }) })
+          }
         />
       ) : (
         shown.map((r) => {
@@ -132,7 +138,7 @@ export default function OfficialRequests() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <Ionicons name="document-text-outline" size={22} color={INK} />
                   <Text numberOfLines={1} style={{ flex: 1, color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>
-                    {r.doc_type}
+                    {t(`docTypes.${r.doc_type}`, { defaultValue: r.doc_type })}
                   </Text>
                 </View>
 
@@ -149,7 +155,8 @@ export default function OfficialRequests() {
                     {r.contact} · {r.address}
                   </Text>
                   <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
-                    {r.copies} {r.copies === 1 ? "copy" : "copies"} · Purpose: {r.purpose}
+                    {r.copies} {r.copies === 1 ? t("officialRequests.copy") : t("officialRequests.copies")} ·{" "}
+                    {t("officialRequests.purpose")}: {r.purpose}
                   </Text>
                 </View>
 
@@ -157,14 +164,14 @@ export default function OfficialRequests() {
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
                     {r.status === "Submitted" && (
                       <ActionButton
-                        label="Start processing"
+                        label={t("officialRequests.start")}
                         icon="play-outline"
                         disabled={busy}
                         onPress={() => setStatus(r.id, "Processing")}
                       />
                     )}
                     <ActionButton
-                      label="Mark ready"
+                      label={t("officialRequests.ready")}
                       icon="checkmark-done-outline"
                       tone="success"
                       disabled={busy}

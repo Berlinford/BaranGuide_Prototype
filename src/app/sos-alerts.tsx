@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Alert, Linking, Text, View } from "react-native";
 import {
   ActionButton,
@@ -45,15 +47,18 @@ const TYPE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   Other: "alert-circle-outline",
 };
 
-function ago(iso: string) {
+function ago(iso: string, t: TFunction) {
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
-  if (mins < 1440) return `${Math.floor(mins / 60)} hr ago`;
-  return `${Math.floor(mins / 1440)} day ago`;
+  if (mins < 1) return t("time.justNow");
+  if (mins < 60) return t("time.min", { n: mins });
+  const h = Math.floor(mins / 60);
+  if (mins < 1440) return t(h === 1 ? "time.hr" : "time.hrs", { n: h });
+  const d = Math.floor(mins / 1440);
+  return t(d === 1 ? "time.day" : "time.days", { n: d });
 }
 
 export default function SosAlerts() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("Active");
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -83,7 +88,7 @@ export default function SosAlerts() {
       .subscribe();
     const poll = setInterval(() => {
       refresh();
-      setTick((t) => t + 1);
+      setTick((n) => n + 1);
     }, 20000);
     return () => {
       supabase.removeChannel(channel);
@@ -121,7 +126,7 @@ export default function SosAlerts() {
     setBusyId(null);
 
     if (error) {
-      Alert.alert("Couldn't update", error.message);
+      Alert.alert(t("officialSos.updateFail"), error.message);
       return;
     }
 
@@ -132,18 +137,22 @@ export default function SosAlerts() {
     const query =
       s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : encodeURIComponent(s.address ?? "");
     Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() =>
-      Alert.alert("Can't open maps")
+      Alert.alert(t("officialSos.cantOpenMaps"))
     );
   };
 
   const resolve = (s: Sos) =>
-    Alert.alert("Mark as resolved?", `Close ${s.ref} for ${s.resident_name ?? "this resident"}?`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Resolve", onPress: () => setStatus(s.id, "Resolved") },
-    ]);
+    Alert.alert(
+      t("officialSos.resolveQ"),
+      t("officialSos.resolveBody", { ref: s.ref, name: s.resident_name ?? t("officialSos.thisResident") }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("officialSos.resolve"), onPress: () => setStatus(s.id, "Resolved") },
+      ]
+    );
 
   return (
-    <Page title="SOS Alerts" variant="official" refreshing={refreshing} onRefresh={onRefresh}>
+    <Page title={t("officialSos.title")} variant="official" refreshing={refreshing} onRefresh={onRefresh}>
       <FilterTabs options={TABS} value={tab} onChange={setTab} counts={counts} />
 
       {offline && (
@@ -158,17 +167,17 @@ export default function SosAlerts() {
             fontFamily: "REM_BOLD",
           }}
         >
-          Couldn't reach the server. New alerts won't appear until you're back online.
+          {t("officialSos.offline")}
         </Text>
       )}
 
       {loading ? (
-        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : shown.length === 0 ? (
         <EmptyState
           icon="shield-checkmark-outline"
-          title={tab === "Active" ? "No active alerts" : "Nothing resolved yet"}
-          sub={tab === "Active" ? "New SOS alerts will show up here right away." : undefined}
+          title={tab === "Active" ? t("officialSos.emptyActive") : t("officialSos.emptyResolved")}
+          sub={tab === "Active" ? t("officialSos.emptyActiveSub") : undefined}
         />
       ) : (
         shown.map((s) => {
@@ -191,10 +200,10 @@ export default function SosAlerts() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>
-                    {s.type} · {s.resident_name ?? "Unknown resident"}
+                    {t(`emergencyTypes.${s.type}`, { defaultValue: s.type })} · {s.resident_name ?? t("official.unknownResident")}
                   </Text>
                   <Text style={{ color: MUTED, fontSize: 11, fontFamily: "REM_REGULAR" }}>
-                    {s.ref} · {ago(s.created_at)}
+                    {s.ref} · {ago(s.created_at, t)}
                   </Text>
                 </View>
                 <StatusChip status={s.status} />
@@ -203,7 +212,7 @@ export default function SosAlerts() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                 <Ionicons name="location-outline" size={14} color={MUTED} />
                 <Text style={{ flex: 1, color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
-                  {s.address || (s.lat != null ? "GPS location only. Tap Navigate." : "No location sent")}
+                  {s.address || (s.lat != null ? t("officialSos.gpsOnly") : t("officialSos.noLocation"))}
                 </Text>
               </View>
 
@@ -214,19 +223,31 @@ export default function SosAlerts() {
                 </View>
               ) : null}
 
-              {s.responder && <Chip label={`Responder: ${s.responder}`} bg="#FFF1C2" text="#6B4A00" />}
+              {s.responder && (
+                <Chip label={t("officialSos.responder", { name: s.responder })} bg="#FFF1C2" text="#6B4A00" />
+              )}
 
               {s.status !== "Resolved" && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {s.contact ? (
-                    <ActionButton label="Call" icon="call-outline" tone="dark" onPress={() => Linking.openURL(`tel:${s.contact}`)} />
+                    <ActionButton
+                      label={t("officialSos.call")}
+                      icon="call-outline"
+                      tone="dark"
+                      onPress={() => Linking.openURL(`tel:${s.contact}`)}
+                    />
                   ) : null}
                   {(s.lat != null || s.address) && (
-                    <ActionButton label="Navigate" icon="navigate-outline" tone="ghost" onPress={() => openMap(s)} />
+                    <ActionButton
+                      label={t("officialSos.navigate")}
+                      icon="navigate-outline"
+                      tone="ghost"
+                      onPress={() => openMap(s)}
+                    />
                   )}
                   {s.status === "Active" ? (
                     <ActionButton
-                      label="I'm responding"
+                      label={t("officialSos.responding")}
                       icon="walk-outline"
                       tone="danger"
                       disabled={busy}
@@ -234,7 +255,7 @@ export default function SosAlerts() {
                     />
                   ) : (
                     <ActionButton
-                      label="Mark resolved"
+                      label={t("officialSos.resolved")}
                       icon="checkmark-done-outline"
                       tone="success"
                       disabled={busy}

@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Image,
@@ -26,6 +27,7 @@ const MUTED = "#6B4A1E";
 const PLACEHOLDER = "#A88B5C";
 const MAX_PHOTOS = 3;
 
+// the English labels are what gets saved in the database; the screen shows translations
 const INCIDENT_TYPES = [
   { label: "Noise Complaint", icon: "volume-high-outline" },
   { label: "Theft / Robbery", icon: "lock-open-outline" },
@@ -119,6 +121,7 @@ function Field({
 
 export default function IncidentReport() {
   const router = useRouter();
+  const { t } = useTranslation();
   const now = formatNow();
 
   const [type, setType] = useState<string | null>(null);
@@ -137,12 +140,12 @@ export default function IncidentReport() {
 
   const pickPhoto = async () => {
     if (photos.length >= MAX_PHOTOS) {
-      Alert.alert("Photo limit", `You can attach up to ${MAX_PHOTOS} photos.`);
+      Alert.alert(t("report.photoLimitTitle"), t("report.photoLimitBody", { max: MAX_PHOTOS }));
       return;
     }
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow photo access to attach evidence.");
+      Alert.alert(t("report.permTitle"), t("report.permPhoto"));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -154,12 +157,12 @@ export default function IncidentReport() {
 
   const takePhoto = async () => {
     if (photos.length >= MAX_PHOTOS) {
-      Alert.alert("Photo limit", `You can attach up to ${MAX_PHOTOS} photos.`);
+      Alert.alert(t("report.photoLimitTitle"), t("report.photoLimitBody", { max: MAX_PHOTOS }));
       return;
     }
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow camera access to take a photo.");
+      Alert.alert(t("report.permTitle"), t("report.permCamera"));
       return;
     }
     const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
@@ -184,11 +187,11 @@ export default function IncidentReport() {
 
   const submit = async () => {
     if (sending) return;
-    if (!type) return Alert.alert("Missing info", "Choose an incident type.");
-    if (details.trim().length < 10) return Alert.alert("Missing info", "Describe what happened (at least a short sentence).");
-    if (!address.trim()) return Alert.alert("Missing info", "Enter where it happened.");
+    if (!type) return Alert.alert(t("report.missingTitle"), t("report.chooseType"));
+    if (details.trim().length < 10) return Alert.alert(t("report.missingTitle"), t("report.describe"));
+    if (!address.trim()) return Alert.alert(t("report.missingTitle"), t("report.enterWhere"));
     if (!anonymous && (!name.trim() || !contact.trim()))
-      return Alert.alert("Missing info", "Enter your name and contact number, or turn on anonymous report.");
+      return Alert.alert(t("report.missingTitle"), t("report.enterNameContact"));
 
     setSending(true);
 
@@ -204,7 +207,7 @@ export default function IncidentReport() {
       console.log("photo upload error:", e);
       if (uploaded.length) supabase.storage.from("incident-photos").remove(uploaded).catch(() => {});
       setSending(false);
-      return Alert.alert("Couldn't upload the photos", e?.message ?? "Check your internet and try again.");
+      return Alert.alert(t("report.uploadFail"), e?.message ?? t("report.checkInternet"));
     }
 
     // 2. save the report
@@ -226,13 +229,13 @@ export default function IncidentReport() {
     if (error) {
       // don't leave orphaned photos behind
       if (uploaded.length) supabase.storage.from("incident-photos").remove(uploaded).catch(() => {});
-      return Alert.alert("Couldn't send the report", error.message);
+      return Alert.alert(t("report.sendFail"), error.message);
     }
 
     resetForm();
 
-    Alert.alert("Report sent", "The barangay has received your report.", [
-      { text: "OK", onPress: () => router.navigate("/") },
+    Alert.alert(t("report.sentTitle"), t("report.sentBody"), [
+      { text: t("report.ok"), onPress: () => router.navigate("/") },
     ]);
   };
 
@@ -281,7 +284,7 @@ export default function IncidentReport() {
               <Pressable onPress={() => router.navigate("/")} hitSlop={12} style={{ marginRight: 12 }}>
                 <Ionicons name="chevron-back" size={28} color={INK} />
               </Pressable>
-              <Text style={{ color: INK, fontSize: 20, fontFamily: "REM_BOLD" }}>Incident Report Form</Text>
+              <Text style={{ color: INK, fontSize: 20, fontFamily: "REM_BOLD" }}>{t("report.title")}</Text>
             </View>
           </LinearGradient>
         </View>
@@ -300,20 +303,20 @@ export default function IncidentReport() {
           >
             <Ionicons name="warning-outline" size={22} color="#7A3E00" />
             <Text style={{ flex: 1, color: "#7A3E00", fontSize: 12, fontFamily: "REM_REGULAR" }}>
-              For emergencies happening now (fire, medical, crime in progress), immediately go to the Emergency SOS Section.
+              {t("report.emergencyNote")}
             </Text>
           </View>
 
           {/* Incident type */}
           <View>
-            <Label required>Incident type</Label>
+            <Label required>{t("report.incidentType")}</Label>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {INCIDENT_TYPES.map((t) => {
-                const active = type === t.label;
+              {INCIDENT_TYPES.map((it) => {
+                const active = type === it.label;
                 return (
                   <Pressable
-                    key={t.label}
-                    onPress={() => setType(t.label)}
+                    key={it.label}
+                    onPress={() => setType(it.label)}
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
@@ -324,9 +327,9 @@ export default function IncidentReport() {
                       backgroundColor: active ? "#FF9A4D" : "#fff",
                     }}
                   >
-                    <Ionicons name={t.icon as any} size={16} color={INK} />
+                    <Ionicons name={it.icon as any} size={16} color={INK} />
                     <Text style={{ color: INK, fontSize: 12, fontFamily: active ? "REM_BOLD" : "REM_REGULAR" }}>
-                      {t.label}
+                      {t(`incidentTypes.${it.label}`, { defaultValue: it.label })}
                     </Text>
                   </Pressable>
                 );
@@ -336,7 +339,7 @@ export default function IncidentReport() {
 
           {/* Urgency */}
           <View>
-            <Label>How urgent is it?</Label>
+            <Label>{t("report.howUrgent")}</Label>
             <View style={{ flexDirection: "row", gap: 8 }}>
               {URGENCY.map((u) => {
                 const active = urgency === u.label;
@@ -355,7 +358,7 @@ export default function IncidentReport() {
                     }}
                   >
                     <Text style={{ color: active ? u.text : MUTED, fontSize: 13, fontFamily: "REM_BOLD" }}>
-                      {u.label}
+                      {t(`urgency.${u.label}`, { defaultValue: u.label })}
                     </Text>
                   </Pressable>
                 );
@@ -365,42 +368,42 @@ export default function IncidentReport() {
 
           {/* Details */}
           <View>
-            <Label required>What happened?</Label>
+            <Label required>{t("report.whatHappened")}</Label>
             <Field
               value={details}
               onChangeText={setDetails}
-              placeholder="Describe the incident: what, who, and how it started."
+              placeholder={t("report.whatHappenedPh")}
               multiline
             />
           </View>
 
           {/* Date & time */}
           <View>
-            <Label required>When did it happen?</Label>
+            <Label required>{t("report.when")}</Label>
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Field value={date} onChangeText={setDate} placeholder="Date" icon="calendar-outline" />
+                <Field value={date} onChangeText={setDate} placeholder={t("report.date")} icon="calendar-outline" />
               </View>
               <View style={{ flex: 1 }}>
-                <Field value={time} onChangeText={setTime} placeholder="Time" icon="time-outline" />
+                <Field value={time} onChangeText={setTime} placeholder={t("report.time")} icon="time-outline" />
               </View>
             </View>
           </View>
 
           {/* Location */}
           <View>
-            <Label required>Location / Address</Label>
+            <Label required>{t("report.location")}</Label>
             <View style={{ gap: 10 }}>
               <Field
                 value={address}
                 onChangeText={setAddress}
-                placeholder="Street, purok / zone"
+                placeholder={t("report.addressPh")}
                 icon="location-outline"
               />
               <Field
                 value={landmark}
                 onChangeText={setLandmark}
-                placeholder="Nearby landmark (optional)"
+                placeholder={t("report.landmarkPh")}
                 icon="navigate-outline"
               />
             </View>
@@ -408,18 +411,18 @@ export default function IncidentReport() {
 
           {/* People involved */}
           <View>
-            <Label>People involved / witnesses</Label>
+            <Label>{t("report.involved")}</Label>
             <Field
               value={involved}
               onChangeText={setInvolved}
-              placeholder="Names or descriptions (optional)"
+              placeholder={t("report.involvedPh")}
               multiline
             />
           </View>
 
           {/* Photos */}
           <View>
-            <Label>{`Photo evidence (${photos.length}/${MAX_PHOTOS})`}</Label>
+            <Label>{t("report.photos", { n: photos.length, max: MAX_PHOTOS })}</Label>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               {photos.map((uri, i) => (
                 <View key={uri + i} style={{ width: 92, height: 92 }}>
@@ -459,7 +462,7 @@ export default function IncidentReport() {
                     }}
                   >
                     <Ionicons name="camera-outline" size={26} color={INK} />
-                    <Text style={{ color: INK, fontSize: 11, fontFamily: "REM_BOLD" }}>Camera</Text>
+                    <Text style={{ color: INK, fontSize: 11, fontFamily: "REM_BOLD" }}>{t("report.camera")}</Text>
                   </Pressable>
                   <Pressable
                     onPress={pickPhoto}
@@ -474,7 +477,7 @@ export default function IncidentReport() {
                     }}
                   >
                     <Ionicons name="image-outline" size={26} color={INK} />
-                    <Text style={{ color: INK, fontSize: 11, fontFamily: "REM_BOLD" }}>Gallery</Text>
+                    <Text style={{ color: INK, fontSize: 11, fontFamily: "REM_BOLD" }}>{t("report.gallery")}</Text>
                   </Pressable>
                 </>
               )}
@@ -483,7 +486,7 @@ export default function IncidentReport() {
 
           {/* Reporter info */}
           <View>
-            <Label>Your information</Label>
+            <Label>{t("report.yourInfo")}</Label>
             <View style={{ gap: 10 }}>
               <View
                 style={{
@@ -498,9 +501,9 @@ export default function IncidentReport() {
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>Report anonymously</Text>
+                  <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{t("report.anonymous")}</Text>
                   <Text style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
-                    Your name and number won't be attached.
+                    {t("report.anonymousSub")}
                   </Text>
                 </View>
                 <Switch
@@ -513,11 +516,11 @@ export default function IncidentReport() {
 
               {!anonymous && (
                 <>
-                  <Field value={name} onChangeText={setName} placeholder="Full name" icon="person-outline" />
+                  <Field value={name} onChangeText={setName} placeholder={t("report.fullName")} icon="person-outline" />
                   <Field
                     value={contact}
                     onChangeText={setContact}
-                    placeholder="Contact number"
+                    placeholder={t("report.contact")}
                     keyboardType="phone-pad"
                     icon="call-outline"
                   />
@@ -546,7 +549,7 @@ export default function IncidentReport() {
             >
               <Ionicons name="send-outline" size={18} color={INK} />
               <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD" }}>
-                {sending ? "Sending..." : "Submit report"}
+                {sending ? t("report.sending") : t("report.submit")}
               </Text>
             </LinearGradient>
           </Pressable>
