@@ -229,12 +229,13 @@ export default function Home() {
   });
 
   <Pressable onPress={() => router.push("/feedback" as any)}>
-    <Gradient style={{ borderRadius: 16, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Ionicons name="star-outline" size={24} color="#3B2300" />
-      <View>
-        <Text className="text-ink" style={B}>Rate our service</Text>
-        <Text className="text-ink text-xs" style={R}>Tell us how the barangay did</Text>
+    <Gradient style={{ borderRadius: 24, padding: 16, flexDirection: "row", alignItems: "center", gap: 12, overflow: "hidden" }}>
+      <Ionicons name="star-outline" size={28} color="#3B2300" />
+      <View style={{ flex: 1 }}>
+        <Text style={[B, { color: "#3B2300", fontSize: 15 }]}>{t("home.rateService")}</Text>
+        <Text style={[R, { color: "#3B2300", fontSize: 11 }]}>{t("home.rateServiceSub")}</Text>
       </View>
+      <Ionicons name="chevron-forward" size={18} color="#3B2300" />
     </Gradient>
   </Pressable>
 

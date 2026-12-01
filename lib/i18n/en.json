@@ -27,11 +27,13 @@
     "activeRequest": "Your Active Request",
     "announcements": "Announcements",
     "seeAll": "See all",
-    "upcomingEvents": "Upcoming Events",
+    "upcomingEvents": "Events",
     "noEvents": "No upcoming events.",
     "noAnnouncements": "No announcements yet.",
     "loading": "Loading...",
-    "offline": "Couldn't reach the server. Showing saved data."
+    "offline": "Couldn't reach the server. Showing saved data.",
+    "rateService": "Rate our service",
+    "rateServiceSub": "Tell us how the barangay did"
   },
   "status": {
     "Submitted": "Submitted",
@@ -406,5 +408,44 @@
     "queuedTitle": "Saved for later",
     "queuedBody": "You're offline. Your feedback will be sent when you're connected again.",
     "ok": "OK"
+  },
+      "officialFeedback": {
+    "title": "Service Ratings",
+    "filters": {
+      "all": "All",
+      "request": "Requests",
+      "report": "Reports",
+      "sos": "SOS"
+    },
+    "ratingsOne": "1 rating",
+    "ratingsMany": "{{n}} ratings",
+    "servedBy": "Served by: {{name}}",
+    "staff": "Barangay staff",
+    "emptyTitle": "No ratings yet",
+    "emptySub": "Residents can rate finished requests, reports and SOS alerts. Their ratings will show up here."
+  },
+  "rating": {
+    "title": "Rate our service",
+    "offline": "Couldn't reach the server. Showing saved data. Rating needs internet.",
+    "emptyTitle": "Nothing to rate yet",
+    "emptySub": "Finished requests, reports and SOS alerts will show up here.",
+    "waiting": "Waiting for your rating ({{n}})",
+    "caughtUp": "You're all caught up. Thank you!",
+    "servedBy": "Served by: {{name}}",
+    "staff": "Barangay staff",
+    "rate": "Rate this service",
+    "rated": "Already rated ({{n}})",
+    "sheetTitle": "Rate this service",
+    "commentPh": "Comment (optional)",
+    "send": "Send",
+    "sending": "Sending...",
+    "pickRating": "Pick a rating",
+    "pickRatingBody": "Tap a star from 1 to 5.",
+    "sendFail": "Couldn't send",
+    "needInternet": "You need internet to rate a service.",
+    "thanks": "Thank you!",
+    "thanksBody": "Your rating was sent to the barangay.",
+    "sosTitle": "{{type}} SOS ({{ref}})",
+    "reportTitle": "{{type}} report ({{ref}})"
   }
 }

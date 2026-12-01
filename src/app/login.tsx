@@ -21,8 +21,6 @@ const INK = "#3B2300";
 const MUTED = "#6B4A1E";
 const PLACEHOLDER = "#A88B5C";
 
-const TAGLINE = "Your community services, in your pocket.";
-
 export default function Login() {
   const router = useRouter(); 
 
@@ -136,9 +134,6 @@ export default function Login() {
                 style={{ width: 200, height: 200, tintColor: "#915c00" }}
                 resizeMode="cover"
               />
-            <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR", marginTop: 2, textAlign: "center" }}>
-              {TAGLINE}
-            </Text>
           </LinearGradient>
         </View>
 
@@ -192,14 +187,6 @@ export default function Login() {
               <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={MUTED} />
             </Pressable>
           </View>
-
-          <Pressable
-            onPress={() => Alert.alert("Sir, di pa po tapos...")}
-            hitSlop={8}
-            style={{ alignSelf: "flex-end", marginRight: 6 }}
-          >
-            <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_BOLD" }}>Forgot password?</Text>
-          </Pressable>
 
           {/* Login button */}
           <Pressable

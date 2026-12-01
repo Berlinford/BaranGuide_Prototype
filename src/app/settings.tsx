@@ -159,6 +159,12 @@ export default function Settings() {
 
         {/* Session */}
         <Section title={t("settings.account")}>
+          <Row
+            icon="notifications-outline"
+            label="Notifications"
+            onPress={() => router.navigate("/notifications" as any)}
+          />
+          <Row icon="time-outline" label="Activity history" onPress={() => router.navigate("/activity" as any)} />
           <Row icon="log-out-outline" label={t("settings.logout")} onPress={logout} last />
         </Section>
 

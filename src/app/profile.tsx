@@ -583,22 +583,6 @@ export default function ProfileScreen() {
       {/* Settings */}
       {!editing && (
         <>
-          <Card title="Settings">
-            <SettingRow
-              icon="notifications-outline"
-              label="Notifications"
-              onPress={() => router.navigate("/notifications" as any)}
-            />
-            <SettingRow icon="time-outline" label="Activity history" onPress={() => router.navigate("/activity" as any)} />
-            <SettingRow icon="lock-closed-outline" label="Change password" onPress={() => setPwOpen(true)} />
-            <SettingRow
-              icon="help-circle-outline"
-              label="Help & support"
-              onPress={() => Alert.alert("Sir, di pa po tapos")}
-            />
-            <SettingRow icon="log-out-outline" label="Log out" onPress={logout} danger last />
-          </Card>
-
           <Text style={{ color: MUTED, fontSize: 11, textAlign: "center", fontFamily: "REM_REGULAR" }}>
             Version 1.0.0
           </Text>
