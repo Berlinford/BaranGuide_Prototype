@@ -232,6 +232,10 @@
         "label": "Mga hiling na dokumento",
         "sub": "Iproseso at ilabas ang mga sertipiko"
       },
+      "feedback": { 
+        "label": "Mga rating ng serbisyo", 
+        "sub": "Tingnan kung paano nire-rate ng mga residente ang serbisyo" 
+      },
       "reports": {
         "label": "Mga ulat ng insidente",
         "sub": "Suriin at i-update ang katayuan ng ulat"
@@ -416,7 +420,9 @@
     "emptyPeriod": "Walang aktibidad sa panahong ito",
     "emptyPeriodSub": "Subukan ang ibang filter.",
     "emptyDate": "Walang aktibidad noong {{date}}.",
-    "footnote": "Hindi kasama ang mga pagbabago sa iyong profile."
+    "footnote": "Hindi kasama ang mga pagbabago sa iyong profile.",
+    "ratingSent": "Nag-rate ka ng serbisyo ng {{n}}/5",
+    "ratingReceived": "Nag-rate ang isang residente ng {{n}}/5 sa iyong serbisyo"
   },
   "feedback": {
     "title": "Magbigay ng Feedback",

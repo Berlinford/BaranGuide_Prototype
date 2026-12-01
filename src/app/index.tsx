@@ -98,6 +98,8 @@ function ActiveRequestCard({ r, onPress }: { r: NonNullable<ActiveRequest>; onPr
   );
 }
 
+
+
 function Gradient({ children, style }: any) {
   return (
     <LinearGradient colors={ORANGE} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>
@@ -225,6 +227,16 @@ export default function Home() {
     if (error) throw error;
     return data?.[0] ?? null;
   });
+
+  <Pressable onPress={() => router.push("/feedback" as any)}>
+    <Gradient style={{ borderRadius: 16, padding: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <Ionicons name="star-outline" size={24} color="#3B2300" />
+      <View>
+        <Text className="text-ink" style={B}>Rate our service</Text>
+        <Text className="text-ink text-xs" style={R}>Tell us how the barangay did</Text>
+      </View>
+    </Gradient>
+  </Pressable>
 
   // live updates: when an official changes the status, the card updates right away
   useEffect(() => {

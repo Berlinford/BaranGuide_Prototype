@@ -1,158 +1,210 @@
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
-import { CREAM, INK, MUTED, ORANGE, Page, PLACEHOLDER } from "../../components/ui";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Text, TextInput, View } from "react-native";
+import StarRating from "../../components/StarRating";
+import { ActionButton, Card, EmptyState, INK, MUTED, Page, PLACEHOLDER, Sheet } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
-import { submit } from "../../lib/offline";
+import { useCached } from "../../lib/offline";
+import { supabase } from "../../lib/supabase";
 
-// These values are stored in the database (see supabase/migrations/20261129000000_feedback.sql).
-const CATEGORIES = ["Suggestion", "Problem", "Compliment", "Other"] as const;
-type Category = (typeof CATEGORIES)[number];
+// one finished service the resident can rate
+type Service = {
+  kind: "request" | "sos";
+  id: string;
+  title: string;
+  official: string | null;
+  rating: number | null; // null = not rated yet
+};
 
-const MAX = 2000;
+// Get the finished services from the database
+async function loadServices(userId: string): Promise<Service[]> {
+  const list: Service[] = [];
+
+  // 1. document requests that are Ready
+  const requests = await supabase
+    .from("document_requests")
+    .select("id, ref, doc_type, handled_by_name")
+    .eq("user_id", userId)
+    .eq("status", "Ready");
+  if (requests.error) throw requests.error;
+
+  for (const r of requests.data ?? []) {
+    list.push({
+      kind: "request",
+      id: r.id,
+      title: `${r.doc_type} (${r.ref})`,
+      official: r.handled_by_name,
+      rating: null,
+    });
+  }
+
+  // 2. SOS alerts that are Resolved
+  const sos = await supabase
+    .from("sos_alerts")
+    .select("id, ref, type, responder")
+    .eq("user_id", userId)
+    .eq("status", "Resolved");
+  if (sos.error) throw sos.error;
+
+  for (const s of sos.data ?? []) {
+    list.push({
+      kind: "sos",
+      id: s.id,
+      title: `${s.type} SOS (${s.ref})`,
+      official: s.responder,
+      rating: null,
+    });
+  }
+
+  // 3. ratings this resident already gave
+  const given = await supabase.from("feedback").select("kind, item_id, rating").eq("user_id", userId);
+  if (given.error) throw given.error;
+
+  for (const service of list) {
+    const match = (given.data ?? []).find((f) => f.kind === service.kind && f.item_id === service.id);
+    if (match) service.rating = match.rating;
+  }
+
+  return list;
+}
 
 export default function Feedback() {
-  const router = useRouter();
-  const { t } = useTranslation();
-  const { role } = useAuth();
-  const official = role === "official";
+  const { userId } = useAuth();
 
-  const [category, setCategory] = useState<Category>("Suggestion");
-  const [rating, setRating] = useState(0); // 0 = not rated
-  const [message, setMessage] = useState("");
-  const [sending, setSending] = useState(false);
+  const [picked, setPicked] = useState<Service | null>(null); // the service being rated
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const goBack = () => router.navigate("/profile" as any);
+  const { data, loading, offline, refresh } = useCached<Service[]>(
+    userId ? `feedback:${userId}` : null,
+    () => loadServices(userId!)
+  );
 
-  const send = async () => {
-    if (sending) return;
-    if (!message.trim()) return Alert.alert(t("feedback.missingTitle"), t("feedback.missingBody"));
+  // reload the list every time this screen is opened
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
-    setSending(true);
-    const { queued, error } = await submit("feedback", {
-      role,
-      category,
-      rating: rating || null,
-      message: message.trim(),
+  const services = data ?? [];
+  const waiting = services.filter((s) => s.rating === null);
+  const done = services.filter((s) => s.rating !== null);
+
+  function openRating(service: Service) {
+    setPicked(service);
+    setStars(0);
+    setComment("");
+  }
+
+  function closeRating() {
+    setPicked(null);
+  }
+
+  async function sendRating() {
+    if (!picked || saving) return;
+
+    if (stars === 0) {
+      Alert.alert("Pick a rating", "Tap a star from 1 to 5.");
+      return;
+    }
+
+    setSaving(true);
+    const { error } = await supabase.rpc("submit_feedback", {
+      p_kind: picked.kind,
+      p_item_id: picked.id,
+      p_rating: stars,
+      p_comment: comment.trim() || null,
     });
-    setSending(false);
+    setSaving(false);
 
-    if (error) return Alert.alert(t("feedback.failTitle"), error.message);
+    if (error) {
+      // error.code is empty when the problem is the internet
+      Alert.alert("Couldn't send", error.code ? error.message : "You need internet to rate a service.");
+      return;
+    }
 
-    setMessage("");
-    setRating(0);
-    setCategory("Suggestion");
-    Alert.alert(
-      queued ? t("feedback.queuedTitle") : t("feedback.sentTitle"),
-      queued ? t("feedback.queuedBody") : t("feedback.sentBody"),
-      [{ text: t("feedback.ok"), onPress: goBack }]
-    );
-  };
+    closeRating();
+    refresh();
+    Alert.alert("Thank you!", "Your rating was sent to the barangay.");
+  }
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: CREAM }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <Page title={t("feedback.title")} variant={official ? "official" : "resident"} backTo="/profile">
-        <Text style={{ color: MUTED, fontSize: 13, lineHeight: 19, fontFamily: "REM_REGULAR" }}>
-          {t("feedback.intro")}
+    <Page title="Rate our service">
+      {offline && (
+        <Text style={{ color: "#7A3E00", backgroundColor: "#FFD9A8", borderRadius: 16, padding: 8, textAlign: "center", fontSize: 11, fontFamily: "REM_BOLD" }}>
+          Couldn't reach the server. Showing saved data. Rating needs internet.
+        </Text>
+      )}
+
+      {loading ? (
+        <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>Loading...</Text>
+      ) : services.length === 0 ? (
+        <EmptyState
+          icon="star-outline"
+          title="Nothing to rate yet"
+          sub="Finished requests and SOS alerts will show up here."
+        />
+      ) : (
+        <>
+          <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD" }}>Waiting for your rating ({waiting.length})</Text>
+
+          {waiting.length === 0 && (
+            <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>You're all caught up. Thank you!</Text>
+          )}
+
+          {waiting.map((s) => (
+            <Card key={s.kind + s.id} style={{ gap: 6 }}>
+              <Text style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>{s.title}</Text>
+              <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
+                Served by: {s.official ?? "Barangay staff"}
+              </Text>
+              <ActionButton label="Rate this service" icon="star-outline" onPress={() => openRating(s)} />
+            </Card>
+          ))}
+
+          {done.length > 0 && (
+            <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD", marginTop: 8 }}>Already rated ({done.length})</Text>
+          )}
+
+          {done.map((s) => (
+            <Card key={s.kind + s.id} style={{ gap: 6 }}>
+              <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{s.title}</Text>
+              <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
+                Served by: {s.official ?? "Barangay staff"}
+              </Text>
+              <StarRating rating={s.rating ?? 0} size={20} />
+            </Card>
+          ))}
+        </>
+      )}
+
+      {/* The pop-up where the resident picks the stars */}
+      <Sheet visible={!!picked} onClose={closeRating} title="Rate this service">
+        <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{picked?.title}</Text>
+        <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>
+          Served by: {picked?.official ?? "Barangay staff"}
         </Text>
 
-        {/* what kind of feedback */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD", marginLeft: 6 }}>{t("feedback.category")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {CATEGORIES.map((c) => {
-              const active = category === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => setCategory(c)}
-                  style={{
-                    paddingHorizontal: 16,
-                    paddingVertical: 9,
-                    borderRadius: 20,
-                    backgroundColor: active ? INK : "#fff",
-                  }}
-                >
-                  <Text style={{ color: active ? "#FFD966" : INK, fontSize: 13, fontFamily: "REM_BOLD" }}>
-                    {t(`feedback.categories.${c}`)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+        <StarRating rating={stars} onChange={setStars} size={40} />
 
-        {/* star rating, optional. Tapping the same star again clears it. */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD", marginLeft: 6 }}>{t("feedback.rating")}</Text>
-          <View style={{ flexDirection: "row", gap: 6, backgroundColor: "#fff", borderRadius: 24, padding: 12, justifyContent: "center" }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => setRating(rating === n ? 0 : n)}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel={t("feedback.stars", { n })}
-              >
-                <Ionicons name={n <= rating ? "star" : "star-outline"} size={36} color={n <= rating ? "#FF9A4D" : "#A88B5C"} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        <TextInput
+          value={comment}
+          onChangeText={setComment}
+          placeholder="Comment (optional)"
+          placeholderTextColor={PLACEHOLDER}
+          multiline
+          maxLength={300}
+          textAlignVertical="top"
+          style={{ backgroundColor: "#fff", borderRadius: 20, padding: 14, minHeight: 90, color: INK, fontSize: 14, fontFamily: "REM_REGULAR" }}
+        />
 
-        {/* the message */}
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD", marginLeft: 6 }}>{t("feedback.message")}</Text>
-          <TextInput
-            value={message}
-            onChangeText={setMessage}
-            placeholder={t("feedback.placeholder")}
-            placeholderTextColor={PLACEHOLDER}
-            multiline
-            maxLength={MAX}
-            textAlignVertical="top"
-            style={{
-              backgroundColor: "#fff",
-              borderRadius: 24,
-              paddingHorizontal: 16,
-              paddingTop: 14,
-              paddingBottom: 14,
-              minHeight: 150,
-              color: INK,
-              fontSize: 14,
-              lineHeight: 20,
-              fontFamily: "REM_REGULAR",
-            }}
-          />
-          <Text style={{ color: MUTED, fontSize: 11, textAlign: "right", marginRight: 6, fontFamily: "REM_REGULAR" }}>
-            {message.length}/{MAX}
-          </Text>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <ActionButton label="Cancel" tone="ghost" disabled={saving} onPress={closeRating} />
+          <ActionButton label={saving ? "Sending..." : "Send"} icon="send-outline" disabled={saving} onPress={sendRating} />
         </View>
-
-        <Pressable onPress={send} disabled={sending} style={{ borderRadius: 32, overflow: "hidden", opacity: sending ? 0.7 : 1 }}>
-          <LinearGradient
-            colors={ORANGE}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ paddingVertical: 15, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8 }}
-          >
-            {sending ? (
-              <ActivityIndicator color={INK} />
-            ) : (
-              <>
-                <Ionicons name="send" size={18} color={INK} />
-                <Text style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>{t("feedback.send")}</Text>
-              </>
-            )}
-          </LinearGradient>
-        </Pressable>
-      </Page>
-    </KeyboardAvoidingView>
+      </Sheet>
+    </Page>
   );
 }

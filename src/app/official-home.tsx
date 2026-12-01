@@ -11,7 +11,7 @@ import { useUnreadCount } from "../../lib/notifications";
 import { useCached } from "../../lib/offline";
 import { supabase } from "../../lib/supabase";
 
-type Sos = { id: string; type: string; location: string; resident_name: string | null; created_at: string };
+type Sos = { id: string; type: string; address: string | null; resident_name: string | null; created_at: string };
 type Activity = {
   id: string;
   icon: IconName;
@@ -40,12 +40,19 @@ const EMPTY: Dashboard = {
   activity: [],
 };
 
-const ACTIONS: { key: string; icon: IconName; route: string }[] = [
+const ACTIONS: { key: string; icon: IconName; route: string; label?: string; sub?: string }[] = [
   { key: "requests", icon: "document-text-outline", route: "/official-requests" },
   { key: "reports", icon: "alert-circle-outline", route: "/official-reports" },
   { key: "approvals", icon: "people-outline", route: "/approvals" },
   { key: "announcements", icon: "megaphone-outline", route: "/announcements-manage" },
   { key: "directory", icon: "book-outline", route: "/residents" },
+  {
+    key: "feedback",
+    icon: "star-outline",
+    route: "/official-feedback",
+    label: "Service ratings",
+    sub: "See how residents rate our service",
+  },
 ];
 
 function greeting(t: TFunction) {
@@ -469,10 +476,10 @@ export default function OfficialHome() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>
-                    {t(`official.actions.${a.key}.label`)}
+                    {t(`official.actions.${a.key}.label`, { defaultValue: a.label })}
                   </Text>
                   <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
-                    {t(`official.actions.${a.key}.sub`)}
+                    {t(`official.actions.${a.key}.sub`, { defaultValue: a.sub })}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={MUTED} />

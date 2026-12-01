@@ -93,6 +93,7 @@ function RootNavigator() {
         <Tabs.Screen name="announcements" options={{ href: null }} />
         <Tabs.Screen name="hotlines" options={{ href: null }} />
         <Tabs.Screen name="help" options={{ href: null }} />
+        <Tabs.Screen name="feedback" options={{ href: null }} />
       </Tabs.Protected>
 
       {/* ---------- OFFICIAL only ---------- */}
@@ -104,6 +105,7 @@ function RootNavigator() {
         <Tabs.Screen name="approvals" options={{ href: null }} />
         <Tabs.Screen name="announcements-manage" options={{ href: null }} />
         <Tabs.Screen name="residents" options={{ href: null }} />
+        <Tabs.Screen name="official-feedback" options={{ href: null }} />
       </Tabs.Protected>
 
       {/* ---------- BOTH roles ---------- */}
@@ -119,7 +121,6 @@ function RootNavigator() {
         />
         <Tabs.Screen name="notifications" options={{ href: null }} />
         <Tabs.Screen name="activity" options={{ href: null }} />
-        <Tabs.Screen name="feedback" options={{ href: null }} />
       </Tabs.Protected>
 
       {/* ---------- LOGGED OUT: tab bar hidden ---------- */}

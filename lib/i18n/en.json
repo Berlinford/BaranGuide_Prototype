@@ -209,7 +209,8 @@
       "reports": { "label": "Incident reports", "sub": "Check and update report status" },
       "approvals": { "label": "Resident approvals", "sub": "Verify new sign-ups" },
       "announcements": { "label": "Announcements", "sub": "Post news, advisories and events" },
-      "directory": { "label": "Resident directory", "sub": "Look up residents" }
+      "directory": { "label": "Resident directory", "sub": "Look up residents" },
+      "feedback": { "label": "Service ratings", "sub": "See how residents rate our service" }
     },
     "activity": {
       "report": "New incident: {{type}}, {{address}}",
@@ -378,7 +379,9 @@
     "emptyPeriod": "Nothing in this period",
     "emptyPeriodSub": "Try a different filter.",
     "emptyDate": "No activity on {{date}}.",
-    "footnote": "Changes to your profile aren't included."
+    "footnote": "Changes to your profile aren't included.",
+    "ratingSent": "You rated a service {{n}}/5",
+    "ratingReceived": "A resident rated your service {{n}}/5"
   },
   "feedback": {
     "title": "Send Feedback",

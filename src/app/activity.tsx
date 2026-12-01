@@ -8,12 +8,12 @@ import { EmptyState, FilterTabs, IconName, INK, MUTED, Page } from "../../compon
 import { useAuth } from "../../context/AuthContext";
 import { ActivityItem, fetchActivity } from "../../lib/activity";
 import {
-    activeDays,
-    ACTIVITY_FILTERS,
-    ActivityFilter,
-    applyFilter,
-    dayHeading,
-    groupByDay,
+  activeDays,
+  ACTIVITY_FILTERS,
+  ActivityFilter,
+  applyFilter,
+  dayHeading,
+  groupByDay,
 } from "../../lib/activityFilter";
 import { useCached } from "../../lib/offline";
 
@@ -24,7 +24,7 @@ const KIND_LOOK: Record<string, Look> = {
   report: { icon: "megaphone-outline", color: "#FFD9A8" },
   report_resolved: { icon: "checkmark-circle-outline", color: "#CDEFD3" },
   sos: { icon: "warning-outline", color: "#FFC9B8" },
-  feedback: { icon: "chatbubble-ellipses-outline", color: "#FFF1C2" },
+  feedback: { icon: "star-outline", color: "#FFF1C2" },
 };
 
 // same icons and colors as the Notifications screen
@@ -126,10 +126,12 @@ export default function Activity() {
         };
       case "feedback":
         return {
-          title: t("activity.feedback"),
-          sub: t(`feedback.categories.${a.subject}`, { defaultValue: a.subject ?? "" }),
+          title: official
+            ? t("activity.ratingReceived", { n: a.rating ?? 0, defaultValue: "A resident rated your service {{n}}/5" })
+            : t("activity.ratingSent", { n: a.rating ?? 0, defaultValue: "You rated a service {{n}}/5" }),
+          sub: a.subject ?? "",
           look: KIND_LOOK.feedback,
-        };
+      };
       default:
         return {
           title: a.title ?? t("activity.update"),

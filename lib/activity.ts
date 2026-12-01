@@ -8,16 +8,18 @@ export type ActivityKind =
   | "report" // you reported an incident
   | "report_resolved" // an official resolved your report
   | "sos" // you sent an SOS alert
-  | "feedback" // you sent feedback
+  | "feedback" // a service rating (given by a resident, or received by an official)
   | "notification"; // something happened to your account (status updates, announcements, approvals ...)
 
 export type ActivityItem = {
   id: string;
   at: string; // ISO timestamp
   kind: ActivityKind;
-  /** doc type, incident type, emergency type, feedback category, or notification type */
+  /** doc type, incident type, emergency type, rated service, or notification type */
   subject?: string | null;
   ref?: string | null;
+  /** ratings only: the stars, 1 to 5 */
+  rating?: number | null;
   /** notifications only: text written by the server, shown as is */
   title?: string | null;
   body?: string | null;
@@ -50,19 +52,19 @@ async function source(name: string, run: () => PromiseLike<{ data: any[] | null;
 }
 
 /**
- * Everything that has happened on this account, newest first is applied later by the screen.
+ * Everything that has happened on this account (the screen sorts newest first).
  *
  * Profile changes (editing details, photo, password) are deliberately not recorded here.
  *
  * Residents: their own document requests, incident reports (and when one is resolved), SOS alerts,
- * feedback, and the notifications they received.
- * Officials: the notifications they received and the feedback they sent. Residents' requests, reports
- * and SOS alerts are not listed, because an official's account can read all of them.
+ * the ratings they gave, and the notifications they received.
+ * Officials: the notifications they received and the ratings residents gave to services they handled.
+ * Residents' requests, reports and SOS alerts are not listed, because an official's account can read all of them.
  */
 export async function fetchActivity(userId: string, role: Role): Promise<ActivityItem[]> {
   const resident = role === "resident";
 
-  const [requests, reports, sos, feedback, notes] = await Promise.all([
+  const [requests, reports, sos, ratings, notes] = await Promise.all([
     resident
       ? source("document_requests", () =>
           supabase
@@ -93,14 +95,15 @@ export async function fetchActivity(userId: string, role: Role): Promise<Activit
             .limit(LIMIT)
         )
       : [],
-    source("feedback", () =>
-      supabase
+    // residents: ratings they gave. officials: ratings given for services they handled.
+    source("feedback", () => {
+      const query = supabase
         .from("feedback")
-        .select("id, category, created_at")
-        .eq("user_id", userId)
+        .select("id, item_label, rating, created_at")
         .order("created_at", { ascending: false })
-        .limit(LIMIT)
-    ),
+        .limit(LIMIT);
+      return resident ? query.eq("user_id", userId) : query.eq("official_id", userId);
+    }),
     source("notifications", () =>
       supabase
         .from("notifications")
@@ -131,7 +134,15 @@ export async function fetchActivity(userId: string, role: Role): Promise<Activit
 
   for (const s of sos) items.push({ id: `sos:${s.id}`, at: s.created_at, kind: "sos", subject: s.type, ref: s.ref });
 
-  for (const f of feedback) items.push({ id: `feedback:${f.id}`, at: f.created_at, kind: "feedback", subject: f.category });
+  for (const f of ratings)
+    items.push({
+      id: `feedback:${f.id}`,
+      at: f.created_at,
+      kind: "feedback",
+      subject: f.item_label,
+      rating: f.rating,
+      route: resident ? "/feedback" : "/official-feedback",
+    });
 
   for (const n of notes)
     items.push({
