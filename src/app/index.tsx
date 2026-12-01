@@ -21,7 +21,6 @@ type ActiveRequest = { id: string; ref: string; doc_type: string; status: string
 
 const PROGRESS: Record<string, string> = { Submitted: "33%", Processing: "66%", Ready: "100%" };
 
-/** Tracks the resident's most recent document request, whatever its status. */
 function ActiveRequestCard({ r, onPress }: { r: NonNullable<ActiveRequest>; onPress: () => void }) {
   const { t } = useTranslation();
   const ready = r.status === "Ready";
@@ -98,8 +97,6 @@ function ActiveRequestCard({ r, onPress }: { r: NonNullable<ActiveRequest>; onPr
   );
 }
 
-
-
 function Gradient({ children, style }: any) {
   return (
     <LinearGradient colors={ORANGE} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>
@@ -108,7 +105,6 @@ function Gradient({ children, style }: any) {
   );
 }
 
-/** ENG / FIL pill. Sets the app language. */
 function LangToggle({ value, onChange }: { value: "ENG" | "FIL"; onChange: (v: "ENG" | "FIL") => void }) {
   return (
     <View
@@ -138,7 +134,6 @@ function LangToggle({ value, onChange }: { value: "ENG" | "FIL"; onChange: (v: "
   );
 }
 
-/** Sun + barangay hall. Replace the contents with <Image source={require("...")} /> when you have the artwork. */
 function HeaderArt() {
   return (
     <>
@@ -162,7 +157,6 @@ function HeaderArt() {
   );
 }
 
-/** Big tappable tile with an oversized icon cropped at the corner. */
 function ActionCard({
   title,
   image,
@@ -216,7 +210,6 @@ export default function Home() {
     }
   );
 
-  // most recent request, whatever its status
   const request = useCached<ActiveRequest>(userId ? `home-latest-request:${userId}` : null, async () => {
     const { data, error } = await supabase
       .from("document_requests")
@@ -228,18 +221,23 @@ export default function Home() {
     return data?.[0] ?? null;
   });
 
-  <Pressable onPress={() => router.push("/feedback" as any)}>
-    <Gradient style={{ borderRadius: 24, padding: 16, flexDirection: "row", alignItems: "center", gap: 12, overflow: "hidden" }}>
-      <Ionicons name="star-outline" size={28} color="#3B2300" />
-      <View style={{ flex: 1 }}>
-        <Text style={[B, { color: "#3B2300", fontSize: 15 }]}>{t("home.rateService")}</Text>
-        <Text style={[R, { color: "#3B2300", fontSize: 11 }]}>{t("home.rateServiceSub")}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color="#3B2300" />
-    </Gradient>
-  </Pressable>
+  const waiting = useCached<number>(userId ? `rate-waiting:${userId}` : null, async () => {
+    const [req, rep, sos, given] = await Promise.all([
+      supabase.from("document_requests").select("id").eq("user_id", userId!).eq("status", "Ready"),
+      supabase.from("incident_reports").select("id").eq("user_id", userId!).eq("status", "Resolved"),
+      supabase.from("sos_alerts").select("id").eq("user_id", userId!).eq("status", "Resolved"),
+      supabase.from("feedback").select("kind, item_id").eq("user_id", userId!),
+    ]);
+    const failed = [req, rep, sos, given].find((r) => r.error);
+    if (failed?.error) throw failed.error;
 
-  // live updates: when an official changes the status, the card updates right away
+    const rated = new Set((given.data ?? []).map((f) => `${f.kind}:${f.item_id}`));
+    const left = (kind: string, rows: { id: string }[] | null) =>
+      (rows ?? []).filter((r) => !rated.has(`${kind}:${r.id}`)).length;
+
+    return left("request", req.data) + left("report", rep.data) + left("sos", sos.data);
+  });
+
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
@@ -247,17 +245,20 @@ export default function Home() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "document_requests", filter: `user_id=eq.${userId}` },
-        () => request.refresh()
+        () => {
+          request.refresh();
+          waiting.refresh();
+        }
       )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId, request.refresh]);
+  }, [userId, request.refresh, waiting.refresh]);
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([posts.refresh(), profile.refresh(), request.refresh()]);
-  }, [posts.refresh, profile.refresh, request.refresh]);
+    await Promise.all([posts.refresh(), profile.refresh(), request.refresh(), waiting.refresh()]);
+  }, [posts.refresh, profile.refresh, request.refresh, waiting.refresh]);
 
   useFocusEffect(
     useCallback(() => {
@@ -285,6 +286,7 @@ export default function Home() {
   const fullName = profile.data?.full_name?.trim() || t("home.resident");
 
   const active = request.data;
+  const waitingCount = waiting.data ?? 0;
 
   return (
     <ScrollView
@@ -293,7 +295,7 @@ export default function Home() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      {/* ---------- HEADER ---------- */}
+
       <View
         style={{
           borderBottomLeftRadius: 24,
@@ -307,7 +309,7 @@ export default function Home() {
           zIndex: 1,
         }}
       >
-        {/* Extension that fills the bounce gap above the header */}
+
         <LinearGradient
           colors={["#FFD966", "#FFB95A"]}
           start={{ x: 0, y: 0 }}
@@ -326,10 +328,8 @@ export default function Home() {
             overflow: "hidden",
           }}
         >
-          {/* Artwork (swap these for real images later, see HeaderArt) */}
           <HeaderArt />
 
-          {/* Notifications bell with unread badge */}
           <Pressable
             onPress={() => router.navigate("/notifications")}
             hitSlop={10}
@@ -373,7 +373,6 @@ export default function Home() {
         </Gradient>
       </View>
 
-      {/* ---------- ACTIONS ---------- */}
       <View className="px-4 mt-4" style={{ gap: 12 }}>
         <View className="flex-row" style={{ gap: 12 }}>
           <ActionCard
@@ -415,6 +414,50 @@ export default function Home() {
 
         {active && <ActiveRequestCard r={active} onPress={() => router.navigate("/requests")} />}
 
+        <Pressable onPress={() => router.push("/feedback" as any)}>
+          <Gradient
+            style={{
+              borderRadius: 24,
+              padding: 16,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              overflow: "hidden",
+            }}
+          >
+            <View>
+              <Ionicons name="star-outline" size={28} color="#3B2300" />
+              {waitingCount > 0 && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: -6,
+                    right: -8,
+                    minWidth: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    paddingHorizontal: 4,
+                    backgroundColor: "#D92D20",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: "#fff", fontSize: 10, fontFamily: "REM_BOLD" }}>
+                    {waitingCount > 9 ? "9+" : waitingCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[B, { color: "#3B2300", fontSize: 15 }]}>{t("home.rateService")}</Text>
+              <Text style={[R, { color: "#3B2300", fontSize: 11 }]}>
+                {waitingCount > 0 ? t("home.rateWaiting", { n: waitingCount }) : t("home.rateServiceSub")}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#3B2300" />
+          </Gradient>
+        </Pressable>
+
         <View className="flex-row justify-between items-center mt-2" style={{ paddingBottom: 4 }}>
           <Text className="text-ink text-base" style={B}>{t("home.announcements")}</Text>
           <Pressable onPress={() => router.push("/announcements")}>
@@ -423,7 +466,6 @@ export default function Home() {
         </View>
       </View>
 
-      {/* All upcoming events (each card opens its own preview popup) */}
       <Modal
         visible={showEvents}
         transparent

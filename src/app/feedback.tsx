@@ -102,12 +102,12 @@ export default function Feedback() {
     const ref = s.ref ?? "";
     if (s.kind === "request") return `${t(`docTypes.${s.subject}`, { defaultValue: s.subject })} (${ref})`;
     if (s.kind === "sos")
-      return t("feedback.sosTitle", { type: t(`emergencyTypes.${s.subject}`, { defaultValue: s.subject }), ref });
-    return t("feedback.reportTitle", { type: t(`incidentTypes.${s.subject}`, { defaultValue: s.subject }), ref });
+      return t("rating.sosTitle", { type: t(`emergencyTypes.${s.subject}`, { defaultValue: s.subject }), ref });
+    return t("rating.reportTitle", { type: t(`incidentTypes.${s.subject}`, { defaultValue: s.subject }), ref });
   };
 
   const servedBy = (s: Service | null) =>
-    t("feedback.servedBy", { name: s?.official ?? t("feedback.staff") });
+    t("rating.servedBy", { name: s?.official ?? t("rating.staff") });
 
   function openRating(service: Service) {
     setPicked(service);
@@ -123,7 +123,7 @@ export default function Feedback() {
     if (!picked || saving) return;
 
     if (stars === 0) {
-      Alert.alert(t("feedback.pickRating"), t("feedback.pickRatingBody"));
+      Alert.alert(t("rating.pickRating"), t("rating.pickRatingBody"));
       return;
     }
 
@@ -138,48 +138,48 @@ export default function Feedback() {
 
     if (error) {
       // error.code is empty when the problem is the internet
-      Alert.alert(t("feedback.sendFail"), error.code ? error.message : t("feedback.needInternet"));
+      Alert.alert(t("rating.sendFail"), error.code ? error.message : t("rating.needInternet"));
       return;
     }
 
     closeRating();
     refresh();
-    Alert.alert(t("feedback.thanks"), t("feedback.thanksBody"));
+    Alert.alert(t("rating.thanks"), t("rating.thanksBody"));
   }
 
   return (
-    <Page title={t("feedback.title")}>
+    <Page title={t("rating.title")}>
       {offline && (
         <Text style={{ color: "#7A3E00", backgroundColor: "#FFD9A8", borderRadius: 16, padding: 8, textAlign: "center", fontSize: 11, fontFamily: "REM_BOLD" }}>
-          {t("feedback.offline")}
+          {t("rating.offline")}
         </Text>
       )}
 
       {loading ? (
         <Text style={{ color: INK, textAlign: "center", fontFamily: "REM_REGULAR" }}>{t("common.loading")}</Text>
       ) : services.length === 0 ? (
-        <EmptyState icon="star-outline" title={t("feedback.emptyTitle")} sub={t("feedback.emptySub")} />
+        <EmptyState icon="star-outline" title={t("rating.emptyTitle")} sub={t("rating.emptySub")} />
       ) : (
         <>
           <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD" }}>
-            {t("feedback.waiting", { n: waiting.length })}
+            {t("rating.waiting", { n: waiting.length })}
           </Text>
 
           {waiting.length === 0 && (
-            <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{t("feedback.caughtUp")}</Text>
+            <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{t("rating.caughtUp")}</Text>
           )}
 
           {waiting.map((s) => (
             <Card key={s.kind + s.id} style={{ gap: 6 }}>
               <Text style={{ color: INK, fontSize: 15, fontFamily: "REM_BOLD" }}>{titleOf(s)}</Text>
               <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{servedBy(s)}</Text>
-              <ActionButton label={t("feedback.rate")} icon="star-outline" onPress={() => openRating(s)} />
+              <ActionButton label={t("rating.rate")} icon="star-outline" onPress={() => openRating(s)} />
             </Card>
           ))}
 
           {done.length > 0 && (
             <Text style={{ color: INK, fontSize: 16, fontFamily: "REM_BOLD", marginTop: 8 }}>
-              {t("feedback.rated", { n: done.length })}
+              {t("rating.rated", { n: done.length })}
             </Text>
           )}
 
@@ -194,7 +194,7 @@ export default function Feedback() {
       )}
 
       {/* The pop-up where the resident picks the stars */}
-      <Sheet visible={!!picked} onClose={closeRating} title={t("feedback.sheetTitle")}>
+      <Sheet visible={!!picked} onClose={closeRating} title={t("rating.sheetTitle")}>
         <Text style={{ color: INK, fontSize: 14, fontFamily: "REM_BOLD" }}>{picked ? titleOf(picked) : ""}</Text>
         <Text style={{ color: MUTED, fontSize: 12, fontFamily: "REM_REGULAR" }}>{servedBy(picked)}</Text>
 
@@ -203,7 +203,7 @@ export default function Feedback() {
         <TextInput
           value={comment}
           onChangeText={setComment}
-          placeholder={t("feedback.commentPh")}
+          placeholder={t("rating.commentPh")}
           placeholderTextColor={PLACEHOLDER}
           multiline
           maxLength={300}
@@ -214,7 +214,7 @@ export default function Feedback() {
         <View style={{ flexDirection: "row", gap: 10 }}>
           <ActionButton label={t("common.cancel")} tone="ghost" disabled={saving} onPress={closeRating} />
           <ActionButton
-            label={saving ? t("feedback.sending") : t("feedback.send")}
+            label={saving ? t("rating.sending") : t("rating.send")}
             icon="send-outline"
             disabled={saving}
             onPress={sendRating}

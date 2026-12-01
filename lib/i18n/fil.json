@@ -34,8 +34,8 @@
   "home": {
     "welcome": "Kumusta",
     "resident": "Residente",
-    "documentRequest": "Request ng\nDokumento",
-    "reportIncident": "Mag-report ng\nInsidente",
+    "documentRequest": "Request ng\ndokumento",
+    "reportIncident": "Mag-\nreport ng\ninsidente",
     "emergencySos": "Emergency\nSOS",
     "latestRequest": "Pinakabago Mong Request",
     "activeRequest": "Request Mo Ngayon",
@@ -47,7 +47,8 @@
     "loading": "Naglo-load...",
     "offline": "Hindi makakonekta sa server. Ipinapakita ang naka-save na datos.",
     "rateService": "I-rate ang serbisyo namin",
-    "rateServiceSub": "Sabihin kung ano ang tingin mo sa serbisyo ng barangay"
+    "rateServiceSub": "Sabihin kung ano ang tingin mo sa serbisyo ng barangay",
+    "rateWaiting": "{{n}} ang naghihintay ng rating mo"
   },
   "status": {
     "Submitted": "Naipadala",

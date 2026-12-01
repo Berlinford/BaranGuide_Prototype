@@ -30,9 +30,9 @@ const COUNTDOWN = 3; // seconds to cancel before the alert is sent
 // TODO: replace with your barangay's real numbers
 const HOTLINES = [
   { label: "Emergency", number: "911", icon: "call-outline" },
-  { label: "Barangay", number: "09000000000", icon: "home-outline" },
-  { label: "Police", number: "117", icon: "shield-outline" },
-  { label: "Fire", number: "09000000001", icon: "flame-outline" },
+  { label: "Barangay", number: "0995 708 2044", icon: "home-outline" },
+  { label: "Police", number: "0998 598 5647", icon: "shield-outline" },
+  { label: "Fire", number: "0956 769 0379", icon: "flame-outline" },
 ] as const;
 
 // the English labels are what gets saved in the database; the screen shows translations

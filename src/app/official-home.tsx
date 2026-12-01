@@ -129,7 +129,8 @@ export default function OfficialHome() {
     }
   );
 
-  const dash = useCached<Dashboard>("official-home-v2", async () => {
+  // the key changed to v3 so old saved data (which used "location") is not reused
+  const dash = useCached<Dashboard>("official-home-v3", async () => {
     const [
       submitted,
       processing,
@@ -147,7 +148,7 @@ export default function OfficialHome() {
       countOf("profiles").eq("status", "pending").eq("requested_role", "resident"),
       supabase
         .from("sos_alerts")
-        .select("id, type, location, resident_name, created_at")
+        .select("id, type, address, resident_name, created_at")
         .eq("status", "Active")
         .order("created_at", { ascending: false })
         .limit(20),
@@ -421,7 +422,7 @@ export default function OfficialHome() {
                     {t(`emergencyTypes.${a.type}`, { defaultValue: a.type })} · {a.resident_name ?? t("official.unknownResident")}
                   </Text>
                   <Text numberOfLines={1} style={{ color: MUTED, fontSize: 11, marginTop: 2, fontFamily: "REM_REGULAR" }}>
-                    {a.location || t("official.locationNotShared")} · {timeAgo(a.created_at, now, t)}
+                    {a.address || t("official.locationNotShared")} · {timeAgo(a.created_at, now, t)}
                   </Text>
                 </View>
                 <View style={{ backgroundColor: RED, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>

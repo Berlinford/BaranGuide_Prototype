@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -15,6 +16,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { uploadImage } from "../../lib/storage";
 import { supabase } from "../../lib/supabase";
 
 const ORANGE = ["#FFD966", "#FF9A4D"] as const;
@@ -259,13 +261,19 @@ export default function Register() {
       }
 
       // upload the ID photo to the private bucket
-      const buf = await (await fetch(idPhoto!)).arrayBuffer();
-      const { error: upErr } = await supabase.storage
-        .from("ids")
-        .upload(`${data.user.id}/id.jpg`, buf, { contentType: "image/jpeg" });
-      if (upErr) {
-        console.log("ID upload error:", upErr);
-        Alert.alert("ID upload failed", upErr.message);
+      try {
+        const flat = await ImageManipulator.manipulateAsync(
+          idPhoto!,
+          [{ resize: { width: 1280 } }],
+          { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
+        );
+        await uploadImage("ids", `${data.user.id}/id.jpg`, flat.uri);
+      } catch (e: any) {
+        console.log("ID upload error:", e);
+        // remove the half-made account so the person can simply try again
+        await supabase.rpc("delete_my_account");
+        await supabase.auth.signOut();
+        Alert.alert("ID upload failed", e?.message ?? "Check your internet and try again.");
         return;
       }
 

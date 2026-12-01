@@ -1,19 +1,19 @@
 {
   "expo": {
-    "name": "BaranGuide_Testv1",
+    "name": "BaranGuide",
     "web": {
       "output": "static",
-      "favicon": "./assets/BaranGuideIcon.png"
+      "favicon": "./assets/BaranGuide.png"
     },
-    "slug": "BaranGuide_Testv1",
+    "slug": "BaranGuide",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/BaranGuideIcon.png",
-    "scheme": "baranguidetestv1",
+    "icon": "./assets/BaranGuide.png",
+    "scheme": "baranguide",
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "com.lafirma.baranguide",
-      "icon": "./assets/BaranGuideIcon.png",
+      "icon": "./assets/BaranGuide.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -28,9 +28,9 @@
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/BaranGuideIcon.png",
-        "backgroundImage": "./assets/BaranGuideIcon.png",
-        "monochromeImage": "./assets/BaranGuideIcon.png"
+        "foregroundImage": "./assets/BaranGuide.png",
+        "backgroundImage": "./assets/BaranGuide.png",
+        "monochromeImage": "./assets/BaranGuide.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -40,7 +40,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
-          "image": "./assets/BaranGuideIcon.png",
+          "image": "./assets/BaranGuide.png",
           "imageWidth": 76
         }
       ],
